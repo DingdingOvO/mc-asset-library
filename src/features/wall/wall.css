@@ -481,8 +481,8 @@
 }
 
 /* @constraint 必须写在 --wrap 之后：两者特异性相同，靠顺序决定谁生效 */
-.segmented--grid3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.segmented--grid6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .segmented--wrap .segmented__item {
