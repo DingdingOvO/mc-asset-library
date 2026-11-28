@@ -30,9 +30,11 @@ export function AppShell() {
 
   /**
    * 工作台页面占满视口，不显示页脚。
-   * @why `/ui` 的外壳高度是 `100dvh - 顶栏`，页脚再占 60px 就会多出一条滚动条。
+   * @why 这些页面的外壳高度是 `100dvh - 顶栏`，页脚再占 60px 就会多出一条滚动条，
+   *      画布也会被顶矮一截——`/wall` 漏在名单外时就是这样：整页多滚 59px，
+   *      右下的说明文字一半压在折线外。
    */
-  const fullBleed = pathname === '/ui' || pathname === '/text3d'
+  const fullBleed = pathname === '/ui' || pathname === '/text3d' || pathname === '/wall'
 
   return (
     <div className={fullBleed ? 'shell shell--full' : 'shell'}>
