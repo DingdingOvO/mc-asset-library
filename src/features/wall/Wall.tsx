@@ -1,11 +1,13 @@
 /**
- * 背景墙：拿方块纹理拼一张壁纸，按比例、砖型、材质、光影逐项调，导出 PNG/JPEG/WebP。
+ * 背景墙：拿方块纹理拼一张壁纸，按比例、砖型、材质、光影逐项调，导出 PNG/JPEG/WebP/配方 JSON。
  *
  * @why 单独一页。它的产物是"图"，用途是当直播/视频/PPT 的背景，和查素材
  *      不是同一件事；挂在「界面」页签下会被当成 GUI 预览，找不到。
- * @why 参数面板分折叠组而不是分页签：这一页的自由度是"随时拧一下看看"，
- *      分页签会逼人在两页之间来回跳。折叠组能把 30 多个参数压在一屏里，
- *      常用的两组默认展开，剩下的点开才占地方。
+ *
+ * @why 参数分页签而不是一路往下叠折叠组。折叠组解决的是"30 个参数挤一屏"，
+ *      但它把纵向长度变成了"看运气"：常用的两组展开之后，想改「留白」还是得
+ *      滚过整块材质列表；而且每个组头都要占一行，几十行组头本身就是噪音。
+ *      页签把"找参数"从滚动变成点击，面板高度恒定，画布永远不会被挤走。
  *
  * @constraint 预览和导出必须走**同一个**渲染函数，只是整体等比缩放。分开写两份
  *      的下场是预览好看、导出的格子数和预览对不上——这个仓库里已经有过一次
@@ -23,6 +25,9 @@ import {
   WALL_PRESETS,
   decodeWall,
   encodeWall,
+  parseRecipe,
+  recipeFileName,
+  recipeText,
   renderWall,
   sizeOf,
   textureName,
@@ -48,6 +53,35 @@ const FORMATS: { id: ExportFormat; zh: string; ext: string }[] = [
   { id: 'jpeg', zh: 'JPEG', ext: 'jpg' },
   { id: 'webp', zh: 'WebP', ext: 'webp' },
 ]
+
+type TabId = 'frame' | 'brick' | 'texture' | 'feel' | 'tone' | 'save'
+
+/**
+ * 面板页签。
+ * @why 顺序按"从上到下改一面墙"的实际顺序排：先定画幅，再定砖有多大，
+ *      再挑材质，然后加质感、调色、最后存盘。和多数人调參数的路径一致，
+ *      不用来回跳。
+ */
+const TABS: { id: TabId; zh: string; hint: string }[] = [
+  { id: 'frame', zh: '画幅', hint: '比例与像素' },
+  { id: 'brick', zh: '砖型', hint: '格子大小、砌法与缝' },
+  { id: 'texture', zh: '材质', hint: '挑方块纹理与占比' },
+  { id: 'feel', zh: '质感', hint: '分布、抖动、种子' },
+  { id: 'tone', zh: '色调', hint: '调色与留白' },
+  { id: 'save', zh: '存档', hint: '导出与配方' },
+]
+
+/** 每个比例适合用在哪儿。画幅页左边一排方框只有数字，这行字回答"我该选哪个" */
+const RATIO_HINT: Record<string, string> = {
+  '16:9': '直播、录屏、视频背景',
+  '9:16': '竖屏短视频、手机壁纸',
+  '1:1': '头像、专辑封面、方图',
+  '4:3': '老投影、课件',
+  '3:4': '电子书、竖版海报',
+  '21:9': '带鱼屏、电影感横幅',
+  '2:3': '海报、小说封面',
+  '3:2': '相机照片、幻灯片',
+}
 
 export default function Wall() {
   const { version, loading } = useLibrary()
@@ -75,10 +109,12 @@ function WallBody({ version }: { version: string }) {
   const [texGroup, setTexGroup] = useState(TEXTURE_GROUPS[0]!.id)
   const [recipeName, setRecipeName] = useState('')
   const [saved, setSaved] = useState<SavedRecipe[]>(loadSaved)
-  const [importOpen, setImportOpen] = useState(false)
   const [importText, setImportText] = useState('')
+  const [tab, setTab] = useState<TabId>('texture')
+  const [dropping, setDropping] = useState(false)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   /** 自动补渲染的次数，避免网络断掉时无限重画 */
   const autoRetry = useRef(0)
   /** 渲染序号，用来丢弃迟到的旧结果 */
@@ -143,6 +179,11 @@ function WallBody({ version }: { version: string }) {
     }, 140)
     return () => window.clearTimeout(timer)
   }, [options, resolve, retry])
+
+  /** 切页签把内容滚回顶部：材质页滚到一半再切回来，看到的是别的组的中间 */
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0
+  }, [tab])
 
   const cells = stat.cols * stat.rows
 
@@ -257,11 +298,54 @@ function WallBody({ version }: { version: string }) {
     if (added.length > 0) setNote('自定义纹理已加进列表，会一直铺到同一个种子换掉为止')
   }
 
+  /**
+   * 导出专用配方文件。
+   * @why 走 Blob 下载而不是 clipboard：配方文件是**归档**用途，要能进文件夹、
+   *      能拖回来、能进 git。剪贴板那串压缩 JSON 只适合临时贴给聊天窗口，
+   *      两个都给，名字上分开写清楚。
+   */
+  const exportRecipe = (): void => {
+    const text = recipeText(options, { name: recipeName })
+    const blob = new Blob([text], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = recipeFileName(options, recipeName)
+    link.click()
+    URL.revokeObjectURL(url)
+    setNote(`配方已存成 ${recipeFileName(options, recipeName)}`)
+  }
+
+  const applyRecipe = (text: string, source: string): boolean => {
+    const parsed = parseRecipe(text)
+    if (!parsed) {
+      setNote(`${source}不像背景墙配方，没敢动现在的设置`)
+      return false
+    }
+    setOptions(parsed.options)
+    if (parsed.name) setRecipeName(parsed.name)
+    setImportText('')
+    setNote(parsed.name ? `读入了「${parsed.name}」` : '配方已套用')
+    return true
+  }
+
+  /** 读 .json 文件；顺带把内容填回输入框，方便看清这份配方里写了什么 */
+  const importFile = (file: File | null): void => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const text = String(reader.result ?? '')
+      setImportText(text.slice(0, 20000))
+      applyRecipe(text, `${file.name} `)
+    }
+    reader.readAsText(file)
+  }
+
   const copyRecipe = async (): Promise<void> => {
     const text = encodeWall(options)
     try {
       await navigator.clipboard.writeText(text)
-      setNote('配方已复制，粘到聊天窗口或者存起来都行')
+      setNote('已复制成一行文本，贴到聊天窗口就能带走')
     } catch {
       /**
        * @constraint 剪贴板写入在非安全上下文/无权限时会抛错。这里不能只弹一句
@@ -269,23 +353,9 @@ function WallBody({ version }: { version: string }) {
        *      所以把内容塞进导入框让他手动复制。
        */
       setImportText(text)
-      setImportOpen(true)
+      setTab('save')
       setNote('浏览器不让写剪贴板，配方放在下面的框里了，手动复制一下')
     }
-  }
-
-  /**
-   * @why 用文本框导入而不是只做 `clipboard.readText()`：读剪贴板要权限，
-   *      Firefox 干脆不支持，点了没反应的按钮比多点一步更糟。
-   */
-  const applyImport = (): void => {
-    const parsed = decodeWall(importText)
-    if (!parsed) {
-      setNote('这段不像配方，没敢动现在的设置')
-      return
-    }
-    setOptions(parsed)
-    setNote('配方已套用')
   }
 
   const saveRecipe = (): void => {
@@ -294,7 +364,7 @@ function WallBody({ version }: { version: string }) {
     const next = [{ name, options }, ...saved.filter((item) => item.name !== name)].slice(0, 12)
     setSaved(next)
     persistSaved(next)
-    setRecipeName('')
+    setRecipeName(name)
     setNote(`已存下「${name}」，下次打开还在`)
   }
 
@@ -345,474 +415,46 @@ function WallBody({ version }: { version: string }) {
     dragRef.current = null
   }
 
+  const shuffle = (): void => {
+    patch({ seed: Math.floor(Math.random() * 4294967295) })
+    setNote('换了一个种子，同一套参数铺出另一面墙')
+  }
+
+  const activeTab = TABS.find((item) => item.id === tab) ?? TABS[0]!
+
   return (
     <div className="wall-page">
       <PageHeader
         back={{ to: '/', label: '首页' }}
         title="背景墙"
-        lead="方块纹理铺一面墙。砖型、密度、错缝、倒角、颗粒、遮罩全都能拧，画布还能直接拖着挪。"
-        actions={
-          <button type="button" className="btn btn--primary" onClick={() => void exportImage()} disabled={busy}>
-            {busy ? '导出中…' : `导出 ${format.toUpperCase()}`}
-          </button>
-        }
+        lead="方块纹理铺一面墙。画幅、砖型、材质、质感、色调各占一页，画布可以直接拖着挪。"
       />
 
       <div className="wall">
-        <aside className="studio-panel wall__panel">
-          <Fold title="画幅" note={ratio ? ratio.label : '自定义'} initialOpen>
-            <div className="ratio-grid">
-              {RATIOS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="ratio"
-                  aria-pressed={item.id === (ratio?.id ?? '')}
-                  onClick={() => {
-                    const size = sizeOf(longEdge, item)
-                    patch({ width: size.width, height: size.height })
-                  }}
-                >
-                  <span
-                    className="ratio__box"
-                    style={{ aspectRatio: `${item.w} / ${item.h}` }}
-                    aria-hidden="true"
-                  />
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="studio-row">
-              <label className="studio-field">
-                <span className="studio-field__head">
-                  <span>宽</span>
-                </span>
-                <input
-                  className="input"
-                  type="number"
-                  min={64}
-                  max={8192}
-                  step={1}
-                  value={options.width}
-                  onChange={(event) => patch({ width: clamp(Number(event.target.value), 64, 8192) })}
-                />
-              </label>
-              <label className="studio-field">
-                <span className="studio-field__head">
-                  <span>高</span>
-                </span>
-                <input
-                  className="input"
-                  type="number"
-                  min={64}
-                  max={8192}
-                  step={1}
-                  value={options.height}
-                  onChange={(event) => patch({ height: clamp(Number(event.target.value), 64, 8192) })}
-                />
-              </label>
-            </div>
-
-            <label className="studio-field">
-              <span className="studio-field__head">
-                <span>按长边缩放到</span>
-                <b>{ratio ? ratio.label : '自定义比例'}</b>
-              </span>
-              <select
-                className="select"
-                value={SIZES.includes(longEdge) ? longEdge : 0}
-                onChange={(event) => {
-                  const value = Number(event.target.value)
-                  if (value <= 0) return
-                  const w = options.width >= options.height ? value : Math.round((value * options.width) / options.height)
-                  const h = options.width >= options.height ? Math.round((value * options.height) / options.width) : value
-                  patch({ width: w, height: h })
-                }}
-              >
-                {!SIZES.includes(longEdge) && <option value={0}>当前 {longEdge} px</option>}
-                {SIZES.map((item) => (
-                  <option key={item} value={item}>
-                    {item} px
-                  </option>
-                ))}
-              </select>
-            </label>
-          </Fold>
-
-          <Fold title="材质" note={`${options.layers.length} 种`} initialOpen>
-            <div className="preset-list">
-              {WALL_PRESETS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="preset"
-                  onClick={() => applyPreset(item.id)}
-                  title={item.hint}
-                >
-                  {item.zh}
-                </button>
-              ))}
-            </div>
-
-            {/*
-              @why 按家族切成页签而不是一屏铺完：六类一百多张全摊开要占三四屏，
-              面板一进来就被材质淹了，反而找不到"砖型"「留白」。一次只显示一族，
-              高度稳定，挑材质还是两步（先选族，再点方块）。
-            */}
-            <div className="segmented segmented--wrap segmented--grid6">
-              {TEXTURE_GROUPS.map((group) => (
-                <button
-                  key={group.id}
-                  type="button"
-                  className="segmented__item"
-                  aria-pressed={texGroup === group.id}
-                  onClick={() => setTexGroup(group.id)}
-                >
-                  {group.zh}
-                </button>
-              ))}
-            </div>
-            <div className="chips chips--tight">
-              {(TEXTURE_GROUPS.find((group) => group.id === texGroup)?.items ?? []).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="chip"
-                  aria-pressed={options.layers.some((layer) => layer.id === item.id)}
-                  onClick={() => toggleTexture(item.id)}
-                >
-                  {item.zh}
-                </button>
-              ))}
-            </div>
-
-            <label className="studio-field">
-              <span className="studio-field__head">
-                <span>全库搜索</span>
-                <b>{lib ? `${lib.length} 张方块纹理` : '点一下加载'}</b>
-              </span>
-              <input
-                className="input"
-                type="search"
-                placeholder="搜纹理，比如「苔石」"
-                value={query}
-                onFocus={loadLib}
-                onChange={(event) => {
-                  loadLib()
-                  setQuery(event.target.value)
-                }}
-              />
-            </label>
-            {results.length > 0 && (
-              <div className="chips chips--tight">
-                {results.map((item) => (
-                  <button
-                    key={item.p}
-                    type="button"
-                    className="chip chip--tex"
-                    aria-pressed={options.layers.some((layer) => layer.id === item.p)}
-                    onClick={() => toggleTexture(item.p)}
-                    title={item.p}
-                  >
-                    <img src={textureSrc(version, item.p)} alt="" loading="lazy" />
-                    {item.n}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <label className="upload">
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                multiple
-                onChange={(event) => {
-                  upload(event.target.files)
-                  event.target.value = ''
-                }}
-              />
-              <span>＋ 传自己的图当砖</span>
-            </label>
-
-            <div className="wlist">
-              {options.layers.map((layer) => {
-                const src = resolve(layer.id)
-                return (
-                  <div key={layer.id} className="wrow">
-                    {src ? <img className="wrow__thumb" src={src} alt="" /> : <span className="wrow__thumb wrow__thumb--none" />}
-                    <span className="wrow__name" title={layer.id}>
-                      {textureName(layer.id)}
-                    </span>
-                    <input
-                      className="slider wrow__slider"
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={1}
-                      value={layer.weight}
-                      onChange={(event) => setWeight(layer.id, Number(event.target.value))}
-                      aria-label={`${textureName(layer.id)} 权重`}
-                    />
-                    <b className="wrow__val">{layer.weight}</b>
-                    <button
-                      type="button"
-                      className="wrow__del"
-                      onClick={() => toggleTexture(layer.id)}
-                      aria-label={`去掉 ${textureName(layer.id)}`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-            <p className="studio-hint">
-              权重是这个材质出现的比例，不是透明度。全调到 0 会退回成只用第一种。
-            </p>
-          </Fold>
-
-          <Fold title="砖型" note={`${Math.round(options.cell)}×${Math.round(options.cell * options.aspect)} px`} initialOpen>
-            <NumberField label="格高" value={options.cell} min={3} max={256} step={1} unit="px" onChange={(value) => patch({ cell: value })} />
-            <Slider label="砖宽比" value={options.aspect} min={0.25} max={6} step={0.05} format={(value) => `${value.toFixed(2)} × 格高`} onChange={(value) => patch({ aspect: value })} />
-            <div className="wall__switches">
-              <Switch checked={options.bond} onChange={(event) => patch({ bond: event.target.checked })}>
-                错缝砌筑
-              </Switch>
-            </div>
-            {options.bond && (
-              <Slider label="错缝位移" value={options.bondShift} min={0} max={1} step={0.02} format={(value) => `${Math.round(value * 100)}% 格`} onChange={(value) => patch({ bondShift: value })} />
-            )}
-            <div className="studio-row">
-              <Slider label="水平平移" value={options.offsetX} min={-1} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => patch({ offsetX: value })} />
-              <Slider label="垂直平移" value={options.offsetY} min={-1} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => patch({ offsetY: value })} />
-            </div>
-            <Slider label="砖缝" value={options.gap} min={0} max={10} step={0.5} format={(value) => (value === 0 ? '不画缝' : `${value} px`)} onChange={(value) => patch({ gap: value })} />
-            {options.gap > 0 && (
-              <>
-                <ColorField label="缝的颜色" value={options.gapColor} onChange={(value) => patch({ gapColor: value })} />
-                <Slider label="缝的浓度" value={options.gapAlpha} min={0} max={1} step={0.02} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => patch({ gapAlpha: value })} />
-              </>
-            )}
-            <Slider label="内缩" value={options.inset} min={0} max={0.45} step={0.01} format={(value) => (value === 0 ? '贴满' : `${Math.round(value * 100)}%`)} onChange={(value) => patch({ inset: value })} />
-            <Slider label="倒角高光" value={options.bevel} min={0} max={1} step={0.02} format={(value) => (value === 0 ? '关' : `${Math.round(value * 100)}%`)} onChange={(value) => patch({ bevel: value })} />
-            <div className="wall__switches">
-              <Switch checked={options.bg !== null} onChange={(event) => patch({ bg: event.target.checked ? '#14161a' : null })}>
-                填底色
-              </Switch>
-            </div>
-            {options.bg !== null && <ColorField label="底色" value={options.bg} onChange={(value) => patch({ bg: value })} />}
-          </Fold>
-
-          <Fold title="分布" note={PATTERNS.find((item) => item.id === options.pattern)?.zh}>
-            <div className="segmented">
-              {PATTERNS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="segmented__item"
-                  aria-pressed={options.pattern === item.id}
-                  onClick={() => patch({ pattern: item.id as WallPattern })}
-                  title={item.hint}
-                >
-                  {item.zh}
-                </button>
-              ))}
-            </div>
-            <NumberField label="结块尺寸" value={options.patch} min={1} max={12} step={1} unit="格" onChange={(value) => patch({ patch: value })} />
-            <p className="studio-hint">
-              结块尺寸只在「块状 / 斜织 / 棋盘」下有用；「渐变」按材质列表的顺序过渡，把想要的色排在前面就行。
-            </p>
-          </Fold>
-
-          <Fold title="质感" note={options.wobble > 0 ? '手砌感' : undefined}>
-            <div className="wall__switches">
-              <Switch checked={options.rotate} onChange={(event) => patch({ rotate: event.target.checked })}>
-                随机旋转
-              </Switch>
-              <Switch checked={options.mirror} onChange={(event) => patch({ mirror: event.target.checked })}>
-                随机镜像
-              </Switch>
-            </div>
-            <Slider label="明暗抖动" value={options.jitter} min={0} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => patch({ jitter: value })} />
-            <Slider label="手砌抖动" value={options.wobble} min={0} max={1} step={0.01} format={(value) => (value === 0 ? '横平竖直' : `${Math.round(value * 100)}%`)} onChange={(value) => patch({ wobble: value })} />
-            <Slider label="缺砖" value={options.holes} min={0} max={0.9} step={0.01} format={(value) => (value === 0 ? '无' : `${Math.round(value * 100)}%`)} onChange={(value) => patch({ holes: value })} />
-            <Slider label="颗粒" value={options.grain} min={0} max={1} step={0.01} format={(value) => (value === 0 ? '无' : `${Math.round(value * 100)}%`)} onChange={(value) => patch({ grain: value })} />
-          </Fold>
-
-          <Fold title="色彩">
-            <div className="wall__switches">
-              <Switch checked={options.tint !== null} onChange={(event) => patch({ tint: event.target.checked ? '#5b7cff' : null })}>
-                统一色调
-              </Switch>
-            </div>
-            {options.tint !== null && (
-              <>
-                <ColorField label="色调" value={options.tint} onChange={(value) => patch({ tint: value })} />
-                <Slider label="色调强度" value={options.tintStrength} min={0} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => patch({ tintStrength: value })} />
-                <div className="segmented">
-                  {(['color', 'overlay', 'multiply'] as TintMode[]).map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      className="segmented__item"
-                      aria-pressed={options.tintMode === mode}
-                      onClick={() => patch({ tintMode: mode })}
-                      title={mode === 'color' ? '只换色相，保留原明暗' : mode === 'overlay' ? '加对比的叠色' : '正片叠底，压暗'}
-                    >
-                      {mode === 'color' ? '换色相' : mode === 'overlay' ? '叠色' : '压暗'}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            <Slider label="饱和度" value={options.saturate} min={0} max={3} step={0.02} format={(value) => `${value.toFixed(2)} ×`} onChange={(value) => patch({ saturate: value })} />
-            <Slider label="亮度" value={options.brightness} min={0.3} max={2} step={0.02} format={(value) => `${value.toFixed(2)} ×`} onChange={(value) => patch({ brightness: value })} />
-            <Slider label="对比度" value={options.contrast} min={0.3} max={2.5} step={0.02} format={(value) => `${value.toFixed(2)} ×`} onChange={(value) => patch({ contrast: value })} />
-          </Fold>
-
-          <Fold title="留白" note={options.mask === 'none' ? undefined : MASKS.find((item) => item.id === options.mask)?.zh}>
-            <div className="segmented segmented--wrap">
-              {MASKS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="segmented__item"
-                  aria-pressed={options.mask === item.id}
-                  onClick={() => patch({ mask: item.id as WallMask })}
-                >
-                  {item.zh}
-                </button>
-              ))}
-            </div>
-            {options.mask !== 'none' && (
-              <>
-                <Slider label="压暗强度" value={options.maskAmount} min={0} max={0.95} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => patch({ maskAmount: value })} />
-                <ColorField label="压暗颜色" value={options.maskColor} onChange={(value) => patch({ maskColor: value })} />
-              </>
-            )}
-            <Slider label="暗角" value={options.vignette} min={0} max={0.95} step={0.01} format={(value) => (value === 0 ? '无' : `${Math.round(value * 100)}%`)} onChange={(value) => patch({ vignette: value })} />
-            <p className="studio-hint">
-              「中心 / 横带 / 底部」这几档是给标题留位置的：先压暗一块，再往上排字，比单独加一层半透明黑干净。
-            </p>
-          </Fold>
-
-          <Fold title="配方" note="复制 / 导入 / 存下来">
-            <div className="studio-row">
-              <button type="button" className="btn btn--ghost" onClick={() => patch({ seed: Math.floor(Math.random() * 4294967295) })}>
-                换一片墙 ↻
-              </button>
-              <button type="button" className="btn btn--ghost" onClick={() => setOptions(DEFAULT_WALL)}>
-                回到默认
-              </button>
-            </div>
-            <NumberField label="种子" value={options.seed} min={0} max={4294967295} step={1} onChange={(value) => patch({ seed: value })} />
-            <div className="studio-row">
-              <button type="button" className="btn btn--ghost" onClick={() => void copyRecipe()}>
-                复制配方
-              </button>
-              <button type="button" className="btn btn--ghost" onClick={() => setImportOpen((open) => !open)}>
-                {importOpen ? '收起导入' : '导入配方'}
-              </button>
-            </div>
-            {importOpen && (
-              <>
-                <textarea
-                  className="textarea wall__import"
-                  rows={4}
-                  spellCheck={false}
-                  placeholder="把复制出来的配方粘在这里"
-                  value={importText}
-                  onChange={(event) => setImportText(event.target.value)}
-                />
-                <button type="button" className="btn btn--ghost" onClick={applyImport} disabled={importText.trim() === ''}>
-                  套用这段配方
-                </button>
-              </>
-            )}
-            <p className="studio-hint">
-              配方就是一串 JSON：同样的配方 + 同样的种子，换台机器铺出来的墙一模一样。
-            </p>
-
-            {/* @why 存在本机而不是账号里：这一页没有登录态，localStorage 是唯一
-                能在刷新后活下来的地方。上限 12 条，超了从最早的开始丢。 */}
-            <div className="studio-row">
-              <input
-                className="input"
-                value={recipeName}
-                placeholder="给这套参数起个名，存下来"
-                onChange={(event) => setRecipeName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') saveRecipe()
-                }}
-              />
-              <button type="button" className="btn btn--ghost" onClick={saveRecipe}>
-                存下
-              </button>
-            </div>
-            {saved.length > 0 && (
-              <div className="saved">
-                {saved.map((item) => (
-                  <div key={item.name} className="saved__row">
-                    <button
-                      type="button"
-                      className="saved__name"
-                      onClick={() => {
-                        setOptions(item.options)
-                        setNote(`套用了自己存的「${item.name}」`)
-                      }}
-                      title="套用这套参数"
-                    >
-                      {item.name}
-                    </button>
-                    <button
-                      type="button"
-                      className="saved__del"
-                      onClick={() => removeRecipe(item.name)}
-                      aria-label={`删掉 ${item.name}`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Fold>
-
-          <Fold title="导出">
-            <div className="segmented">
-              {FORMATS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="segmented__item"
-                  aria-pressed={format === item.id}
-                  onClick={() => setFormat(item.id)}
-                >
-                  {item.zh}
-                </button>
-              ))}
-            </div>
-            {format !== 'png' && (
-              <Slider label="质量" value={quality} min={0.5} max={1} step={0.01} format={(value) => `${Math.round(value * 100)}%`} onChange={setQuality} />
-            )}
-            {format !== 'png' && options.bg === null && (
-              <p className="studio-hint studio-hint--warn">这张图有透明区域，{format.toUpperCase()} 会把透明处填成白色。</p>
-            )}
-            <button type="button" className="btn btn--primary wall__export" onClick={() => void exportImage()} disabled={busy}>
-              {busy ? '导出中…' : `导出 ${options.width} × ${options.height}`}
-            </button>
-            <p className="studio-hint">
-              PNG 保留透明底；JPEG / WebP 体积小，透明处会变成白色。画幅由上面的宽高决定，不额外放大。
-            </p>
-          </Fold>
-        </aside>
-
-        <div className="studio-stage wall__stage">
+        <section
+          className={dropping ? 'wall__stage wall__stage--drop' : 'wall__stage'}
+          onDragOver={(event) => {
+            // @constraint 只在拖的是文件时 preventDefault：拖一段选中的文字进来
+            //      不该触发"松手读入配方"的假提示
+            if (!event.dataTransfer.types.includes('Files')) return
+            event.preventDefault()
+            setDropping(true)
+          }}
+          onDragLeave={(event) => {
+            // 子元素之间移动也会触发 dragleave，靠 relatedTarget 判断真的离开了
+            if (event.currentTarget.contains(event.relatedTarget as Node)) return
+            setDropping(false)
+          }}
+          onDrop={(event) => {
+            event.preventDefault()
+            setDropping(false)
+            importFile(event.dataTransfer.files[0] ?? null)
+          }}
+        >
           <div className="wall__frame">
             <canvas
               ref={canvasRef}
-              className="studio-canvas wall__canvas"
+              className="wall__canvas"
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -821,11 +463,19 @@ function WallBody({ version }: { version: string }) {
               title="拖动可以平移墙面，双击回正"
             />
           </div>
-          <p className="wall__meta">
-            {options.width} × {options.height} · 格 {Math.round(options.cell)} × {Math.round(options.cell * options.aspect)} px ·{' '}
-            {stat.cols} × {stat.rows} = {cells} 块
-            {cells > BUSY_CELLS && <span className="wall__warn"> · 块数很多，导出要等一会</span>}
-          </p>
+
+          <div className="wall__status">
+            <span className="wall__status-main">
+              {options.width} × {options.height}
+              <i>·</i>格 {Math.round(options.cell)} × {Math.round(options.cell * options.aspect)} px
+              <i>·</i>
+              {stat.cols} × {stat.rows} = {cells} 块
+            </span>
+            <span className="wall__status-side">
+              {activeTab.zh} · {activeTab.hint}
+            </span>
+          </div>
+
           {stat.missing.length > 0 && (
             <p className="wall__meta wall__warn">
               有 {stat.missing.length} 张纹理没加载出来（{stat.missing.slice(0, 3).map(textureName).join('、')}），已跳过
@@ -842,8 +492,771 @@ function WallBody({ version }: { version: string }) {
               </button>
             </p>
           )}
-          {note && <p className="wall__toast">{note}</p>}
-        </div>
+          {cells > BUSY_CELLS && <p className="wall__meta wall__warn">块数很多，导出要等一会</p>}
+          {note && (
+            <p className="wall__toast" onAnimationEnd={() => setNote(null)}>
+              {note}
+            </p>
+          )}
+          {dropping && <p className="wall__drop">松手就读入这份配方</p>}
+        </section>
+
+        <aside className="studio-panel wall__panel">
+          <div className="wall__tabs" role="tablist" aria-label="参数分类">
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                className="wall__tab"
+                aria-selected={tab === item.id}
+                title={item.hint}
+                onClick={() => setTab(item.id)}
+              >
+                {item.zh}
+              </button>
+            ))}
+          </div>
+
+          <div className="wall__body" ref={bodyRef}>
+            {tab === 'frame' && (
+              <>
+                <Group title="比例" note={ratio ? ratio.label : '自定义'}>
+                  <div className="ratio-grid">
+                    {RATIOS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="ratio"
+                        aria-pressed={item.id === (ratio?.id ?? '')}
+                        onClick={() => {
+                          const size = sizeOf(longEdge, item)
+                          patch({ width: size.width, height: size.height })
+                        }}
+                      >
+                        <span
+                          className="ratio__box"
+                          style={{ aspectRatio: `${item.w} / ${item.h}` }}
+                          aria-hidden="true"
+                        />
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                </Group>
+
+                <Group title="像素">
+                  <div className="studio-row">
+                    <label className="studio-field">
+                      <span className="studio-field__head">
+                        <span>宽</span>
+                      </span>
+                      <input
+                        className="input"
+                        type="number"
+                        min={64}
+                        max={8192}
+                        step={1}
+                        value={options.width}
+                        onChange={(event) => patch({ width: clamp(Number(event.target.value), 64, 8192) })}
+                      />
+                    </label>
+                    <label className="studio-field">
+                      <span className="studio-field__head">
+                        <span>高</span>
+                      </span>
+                      <input
+                        className="input"
+                        type="number"
+                        min={64}
+                        max={8192}
+                        step={1}
+                        value={options.height}
+                        onChange={(event) => patch({ height: clamp(Number(event.target.value), 64, 8192) })}
+                      />
+                    </label>
+                  </div>
+                  <div className="size-list">
+                    {SIZES.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        className="size"
+                        aria-pressed={longEdge === item}
+                        onClick={() => {
+                          const w =
+                            options.width >= options.height
+                              ? item
+                              : Math.round((item * options.width) / options.height)
+                          const h =
+                            options.width >= options.height
+                              ? Math.round((item * options.height) / options.width)
+                              : item
+                          patch({ width: w, height: h })
+                        }}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="studio-hint">按长边缩放到上面这档，比例不变。宽高也能直接改，64 – 8192。</p>
+                </Group>
+
+                <Group title="挑哪档" note="拿不准就看这张">
+                  <dl className="wall__cheat">
+                    {RATIOS.map((item) => (
+                      <div key={item.id} className={item.id === ratio?.id ? 'is-on' : undefined}>
+                        <dt>{item.label}</dt>
+                        <dd>{RATIO_HINT[item.id]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Group>
+              </>
+            )}
+
+            {tab === 'brick' && (
+              <>
+                <Group title="格子">
+                  <NumberField
+                    label="格高"
+                    value={options.cell}
+                    min={3}
+                    max={256}
+                    step={1}
+                    unit="px"
+                    onChange={(value) => patch({ cell: value })}
+                  />
+                  <Slider
+                    label="砖宽比"
+                    value={options.aspect}
+                    min={0.25}
+                    max={6}
+                    step={0.05}
+                    format={(value) => `${value.toFixed(2)} × 格高`}
+                    onChange={(value) => patch({ aspect: value })}
+                  />
+                  <p className="studio-hint">
+                    现在是 {Math.round(options.cell)} × {Math.round(options.cell * options.aspect)} px：
+                    小于 1 是竖砖，1 是正方形，1.6 上下是常见的砌砖，再往上就是长条木板。
+                  </p>
+                </Group>
+
+                <Group title="砌法">
+                  <div className="wall__switches">
+                    <Switch checked={options.bond} onChange={(event) => patch({ bond: event.target.checked })}>
+                      错缝砌筑
+                    </Switch>
+                  </div>
+                  {options.bond && (
+                    <Slider
+                      label="错缝位移"
+                      value={options.bondShift}
+                      min={0}
+                      max={1}
+                      step={0.02}
+                      format={(value) => `${Math.round(value * 100)}% 格`}
+                      onChange={(value) => patch({ bondShift: value })}
+                    />
+                  )}
+                  <div className="studio-row">
+                    <Slider
+                      label="水平平移"
+                      value={options.offsetX}
+                      min={-1}
+                      max={1}
+                      step={0.01}
+                      format={(value) => `${Math.round(value * 100)}%`}
+                      onChange={(value) => patch({ offsetX: value })}
+                    />
+                    <Slider
+                      label="垂直平移"
+                      value={options.offsetY}
+                      min={-1}
+                      max={1}
+                      step={0.01}
+                      format={(value) => `${Math.round(value * 100)}%`}
+                      onChange={(value) => patch({ offsetY: value })}
+                    />
+                  </div>
+                  <Slider
+                    label="砖缝"
+                    value={options.gap}
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    format={(value) => (value === 0 ? '不画缝' : `${value} px`)}
+                    onChange={(value) => patch({ gap: value })}
+                  />
+                  {options.gap > 0 && (
+                    <>
+                      <ColorField label="缝的颜色" value={options.gapColor} onChange={(value) => patch({ gapColor: value })} />
+                      <Slider
+                        label="缝的浓度"
+                        value={options.gapAlpha}
+                        min={0}
+                        max={1}
+                        step={0.02}
+                        format={(value) => `${Math.round(value * 100)}%`}
+                        onChange={(value) => patch({ gapAlpha: value })}
+                      />
+                    </>
+                  )}
+                  <Slider
+                    label="内缩"
+                    value={options.inset}
+                    min={0}
+                    max={0.45}
+                    step={0.01}
+                    format={(value) => (value === 0 ? '贴满' : `${Math.round(value * 100)}%`)}
+                    onChange={(value) => patch({ inset: value })}
+                  />
+                  <Slider
+                    label="倒角高光"
+                    value={options.bevel}
+                    min={0}
+                    max={1}
+                    step={0.02}
+                    format={(value) => (value === 0 ? '关' : `${Math.round(value * 100)}%`)}
+                    onChange={(value) => patch({ bevel: value })}
+                  />
+                </Group>
+
+                <Group title="底色">
+                  <div className="wall__switches">
+                    <Switch
+                      checked={options.bg !== null}
+                      onChange={(event) => patch({ bg: event.target.checked ? '#14161a' : null })}
+                    >
+                      填底色
+                    </Switch>
+                  </div>
+                  {options.bg !== null && <ColorField label="底色" value={options.bg} onChange={(value) => patch({ bg: value })} />}
+                  <p className="studio-hint">
+                    关掉是透明底，PNG 能用；砖缝、内缩、缺砖露出来的都是这块底色。
+                  </p>
+                </Group>
+              </>
+            )}
+
+            {tab === 'texture' && (
+              <>
+                <Group title="预设" note="整套参数，套完还能接着改">
+                  <div className="preset-list">
+                    {WALL_PRESETS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="preset"
+                        onClick={() => applyPreset(item.id)}
+                        title={item.hint}
+                      >
+                        {item.zh}
+                      </button>
+                    ))}
+                  </div>
+                </Group>
+
+                <Group title="纹理" note={`${options.layers.length} 种在铺`}>
+                  {/*
+                    @why 按家族切成页签而不是一屏铺完：六类一百多张全摊开要占三四屏，
+                    面板一进来就被材质淹了，反而找不到"砖型"「留白」。一次只显示一族，
+                    高度稳定，挑材质还是两步（先选族，再点方块）。
+                  */}
+                  <div className="segmented segmented--grid3">
+                    {TEXTURE_GROUPS.map((group) => (
+                      <button
+                        key={group.id}
+                        type="button"
+                        className="segmented__item"
+                        aria-pressed={texGroup === group.id}
+                        onClick={() => setTexGroup(group.id)}
+                      >
+                        {group.zh}
+                        <i className="segmented__count">{group.items.length}</i>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="chips chips--tight">
+                    {(TEXTURE_GROUPS.find((group) => group.id === texGroup)?.items ?? []).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="chip"
+                        aria-pressed={options.layers.some((layer) => layer.id === item.id)}
+                        onClick={() => toggleTexture(item.id)}
+                      >
+                        {item.zh}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="studio-field">
+                    <span className="studio-field__head">
+                      <span>全库搜索</span>
+                      <b>{lib ? `${lib.length} 张方块纹理` : '点一下加载'}</b>
+                    </span>
+                    <input
+                      className="input"
+                      type="search"
+                      placeholder="搜纹理，比如「苔石」"
+                      value={query}
+                      onFocus={loadLib}
+                      onChange={(event) => {
+                        loadLib()
+                        setQuery(event.target.value)
+                      }}
+                    />
+                  </label>
+                  {results.length > 0 && (
+                    <div className="chips chips--tight">
+                      {results.map((item) => (
+                        <button
+                          key={item.p}
+                          type="button"
+                          className="chip chip--tex"
+                          aria-pressed={options.layers.some((layer) => layer.id === item.p)}
+                          onClick={() => toggleTexture(item.p)}
+                          title={item.p}
+                        >
+                          <img src={textureSrc(version, item.p)} alt="" loading="lazy" />
+                          {item.n}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <label className="upload">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      onChange={(event) => {
+                        upload(event.target.files)
+                        event.target.value = ''
+                      }}
+                    />
+                    <span>＋ 传自己的图当砖</span>
+                  </label>
+                </Group>
+
+                <Group title="占比" note="同一个种子里各材质出现的比例">
+                  <div className="wlist">
+                    {options.layers.map((layer) => {
+                      const src = resolve(layer.id)
+                      return (
+                        <div key={layer.id} className="wrow">
+                          {src ? (
+                            <img className="wrow__thumb" src={src} alt="" />
+                          ) : (
+                            <span className="wrow__thumb wrow__thumb--none" />
+                          )}
+                          <span className="wrow__name" title={layer.id}>
+                            {textureName(layer.id)}
+                          </span>
+                          <input
+                            className="slider wrow__slider"
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={1}
+                            value={layer.weight}
+                            onChange={(event) => setWeight(layer.id, Number(event.target.value))}
+                            aria-label={`${textureName(layer.id)} 权重`}
+                          />
+                          <b className="wrow__val">{layer.weight}</b>
+                          <button
+                            type="button"
+                            className="wrow__del"
+                            onClick={() => toggleTexture(layer.id)}
+                            aria-label={`去掉 ${textureName(layer.id)}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <p className="studio-hint">权重是出现比例，不是透明度。全调到 0 会退回成只用第一种。</p>
+                </Group>
+              </>
+            )}
+
+            {tab === 'feel' && (
+              <>
+                <Group title="分布" note={PATTERNS.find((item) => item.id === options.pattern)?.zh}>
+                  <div className="segmented">
+                    {PATTERNS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="segmented__item"
+                        aria-pressed={options.pattern === item.id}
+                        onClick={() => patch({ pattern: item.id as WallPattern })}
+                        title={item.hint}
+                      >
+                        {item.zh}
+                      </button>
+                    ))}
+                  </div>
+                  <NumberField
+                    label="结块尺寸"
+                    value={options.patch}
+                    min={1}
+                    max={12}
+                    step={1}
+                    unit="格"
+                    onChange={(value) => patch({ patch: value })}
+                  />
+                  <p className="studio-hint">
+                    结块尺寸只在「块状 / 斜织 / 棋盘」下有用；「渐变」按材质列表的顺序过渡，把想要的色排在前面。
+                  </p>
+                </Group>
+
+                <Group title="随机感">
+                  <div className="wall__switches">
+                    <Switch checked={options.rotate} onChange={(event) => patch({ rotate: event.target.checked })}>
+                      随机旋转
+                    </Switch>
+                    <Switch checked={options.mirror} onChange={(event) => patch({ mirror: event.target.checked })}>
+                      随机镜像
+                    </Switch>
+                  </div>
+                  <Slider
+                    label="明暗抖动"
+                    value={options.jitter}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={(value) => `${Math.round(value * 100)}%`}
+                    onChange={(value) => patch({ jitter: value })}
+                  />
+                  <Slider
+                    label="手砌抖动"
+                    value={options.wobble}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={(value) => (value === 0 ? '横平竖直' : `${Math.round(value * 100)}%`)}
+                    onChange={(value) => patch({ wobble: value })}
+                  />
+                  <Slider
+                    label="缺砖"
+                    value={options.holes}
+                    min={0}
+                    max={0.9}
+                    step={0.01}
+                    format={(value) => (value === 0 ? '无' : `${Math.round(value * 100)}%`)}
+                    onChange={(value) => patch({ holes: value })}
+                  />
+                  <Slider
+                    label="颗粒"
+                    value={options.grain}
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    format={(value) => (value === 0 ? '无' : `${Math.round(value * 100)}%`)}
+                    onChange={(value) => patch({ grain: value })}
+                  />
+                </Group>
+
+                <Group title="种子" note="同一套参数下决定铺法">
+                  <NumberField
+                    label="种子"
+                    value={options.seed}
+                    min={0}
+                    max={4294967295}
+                    step={1}
+                    onChange={(value) => patch({ seed: value })}
+                  />
+                  <p className="studio-hint">
+                    同一套参数 + 同一个种子 = 同一面墙。想复现就记下这个数，底栏的「换一片」只换它。
+                  </p>
+                </Group>
+              </>
+            )}
+
+            {tab === 'tone' && (
+              <>
+                <Group title="统一色调" note={options.tint ? options.tintMode : '原色'}>
+                  <div className="wall__switches">
+                    <Switch
+                      checked={options.tint !== null}
+                      onChange={(event) => patch({ tint: event.target.checked ? '#5b7cff' : null })}
+                    >
+                      染一层色
+                    </Switch>
+                  </div>
+                  {options.tint !== null && (
+                    <>
+                      <ColorField label="色调" value={options.tint} onChange={(value) => patch({ tint: value })} />
+                      <Slider
+                        label="色调强度"
+                        value={options.tintStrength}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        format={(value) => `${Math.round(value * 100)}%`}
+                        onChange={(value) => patch({ tintStrength: value })}
+                      />
+                      <div className="segmented">
+                        {(['color', 'overlay', 'multiply'] as TintMode[]).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            className="segmented__item"
+                            aria-pressed={options.tintMode === mode}
+                            onClick={() => patch({ tintMode: mode })}
+                            title={
+                              mode === 'color'
+                                ? '只换色相，保留原明暗'
+                                : mode === 'overlay'
+                                  ? '加对比的叠色'
+                                  : '正片叠底，压暗'
+                            }
+                          >
+                            {mode === 'color' ? '换色相' : mode === 'overlay' ? '叠色' : '压暗'}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </Group>
+
+                <Group title="明暗">
+                  <Slider
+                    label="饱和度"
+                    value={options.saturate}
+                    min={0}
+                    max={3}
+                    step={0.02}
+                    format={(value) => `${value.toFixed(2)} ×`}
+                    onChange={(value) => patch({ saturate: value })}
+                  />
+                  <Slider
+                    label="亮度"
+                    value={options.brightness}
+                    min={0.3}
+                    max={2}
+                    step={0.02}
+                    format={(value) => `${value.toFixed(2)} ×`}
+                    onChange={(value) => patch({ brightness: value })}
+                  />
+                  <Slider
+                    label="对比度"
+                    value={options.contrast}
+                    min={0.3}
+                    max={2.5}
+                    step={0.02}
+                    format={(value) => `${value.toFixed(2)} ×`}
+                    onChange={(value) => patch({ contrast: value })}
+                  />
+                </Group>
+
+                <Group title="留白" note={options.mask === 'none' ? '不压' : MASKS.find((item) => item.id === options.mask)?.zh}>
+                  <div className="segmented segmented--wrap">
+                    {MASKS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="segmented__item"
+                        aria-pressed={options.mask === item.id}
+                        onClick={() => patch({ mask: item.id as WallMask })}
+                      >
+                        {item.zh}
+                      </button>
+                    ))}
+                  </div>
+                  {options.mask !== 'none' && (
+                    <>
+                      <Slider
+                        label="压暗强度"
+                        value={options.maskAmount}
+                        min={0}
+                        max={0.95}
+                        step={0.01}
+                        format={(value) => `${Math.round(value * 100)}%`}
+                        onChange={(value) => patch({ maskAmount: value })}
+                      />
+                      <ColorField label="压暗颜色" value={options.maskColor} onChange={(value) => patch({ maskColor: value })} />
+                    </>
+                  )}
+                  <Slider
+                    label="暗角"
+                    value={options.vignette}
+                    min={0}
+                    max={0.95}
+                    step={0.01}
+                    format={(value) => (value === 0 ? '无' : `${Math.round(value * 100)}%`)}
+                    onChange={(value) => patch({ vignette: value })}
+                  />
+                  <p className="studio-hint">
+                    「中心 / 横带 / 底部」是给标题留位置的：先压暗一块再往上排字，比单独盖一层半透明黑干净。
+                  </p>
+                </Group>
+              </>
+            )}
+
+            {tab === 'save' && (
+              <>
+                <Group title="导出图片" note={FORMATS.find((item) => item.id === format)!.zh}>
+                  <div className="segmented">
+                    {FORMATS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="segmented__item"
+                        aria-pressed={format === item.id}
+                        onClick={() => setFormat(item.id)}
+                      >
+                        {item.zh}
+                      </button>
+                    ))}
+                  </div>
+                  {format !== 'png' && (
+                    <Slider
+                      label="质量"
+                      value={quality}
+                      min={0.5}
+                      max={1}
+                      step={0.01}
+                      format={(value) => `${Math.round(value * 100)}%`}
+                      onChange={setQuality}
+                    />
+                  )}
+                  {format !== 'png' && options.bg === null && (
+                    <p className="studio-hint studio-hint--warn">
+                      这张图有透明区域，{format.toUpperCase()} 会把透明处填成白色。
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn--primary wall__wide"
+                    onClick={() => void exportImage()}
+                    disabled={busy}
+                  >
+                    {busy ? '导出中…' : `导出 ${options.width} × ${options.height}`}
+                  </button>
+                  <p className="studio-hint">
+                    PNG 保留透明底；JPEG / WebP 体积小，透明处会变白。画幅由「画幅」页决定，不额外放大。
+                  </p>
+                </Group>
+
+                <Group title="配方 .json" note="专用文件">
+                  <label className="studio-field">
+                    <span className="studio-field__head">
+                      <span>名字</span>
+                    </span>
+                    <input
+                      className="input"
+                      value={recipeName}
+                      placeholder="比如「直播右下角砖墙」"
+                      onChange={(event) => setRecipeName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') saveRecipe()
+                      }}
+                    />
+                  </label>
+                  <div className="studio-row">
+                    <button type="button" className="btn btn--primary" onClick={exportRecipe}>
+                      导出 .json
+                    </button>
+                    <label className="btn wall__file">
+                      读入 .json
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        onChange={(event) => {
+                          importFile(event.target.files?.[0] ?? null)
+                          event.target.value = ''
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <p className="studio-hint">
+                    文件里带格式标记、画幅摘要和全部 {Object.keys(DEFAULT_WALL).length} 项参数，换台机器读回来一模一样。
+                    也可以把 .json 直接拖到左边的画布上。
+                  </p>
+                  <details className="wall__paste">
+                    <summary>或者粘贴一段文本</summary>
+                    <textarea
+                      className="textarea wall__import"
+                      rows={4}
+                      spellCheck={false}
+                      placeholder="把 JSON 或者复制出来的那行文本粘在这里"
+                      value={importText}
+                      onChange={(event) => setImportText(event.target.value)}
+                    />
+                    <div className="studio-row">
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => applyRecipe(importText, '这段文本')}
+                        disabled={importText.trim() === ''}
+                      >
+                        套用
+                      </button>
+                      <button type="button" className="btn" onClick={() => void copyRecipe()}>
+                        复制成一行
+                      </button>
+                    </div>
+                  </details>
+                </Group>
+
+                <Group title="本机存档" note={`${saved.length} / 12`}>
+                  <div className="studio-row">
+                    <button type="button" className="btn" onClick={saveRecipe}>
+                      存下当前这套
+                    </button>
+                    <button type="button" className="btn" onClick={() => setOptions(DEFAULT_WALL)}>
+                      回到默认
+                    </button>
+                  </div>
+                  {saved.length > 0 && (
+                    <div className="saved">
+                      {saved.map((item) => (
+                        <div key={item.name} className="saved__row">
+                          <button
+                            type="button"
+                            className="saved__name"
+                            onClick={() => {
+                              setOptions(item.options)
+                              setRecipeName(item.name)
+                              setNote(`套用了自己存的「${item.name}」`)
+                            }}
+                            title="套用这套参数"
+                          >
+                            {item.name}
+                          </button>
+                          <button
+                            type="button"
+                            className="saved__del"
+                            onClick={() => removeRecipe(item.name)}
+                            aria-label={`删掉 ${item.name}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <p className="studio-hint">存在这台机器上，刷新不会丢；换设备就带 .json 走。</p>
+                </Group>
+              </>
+            )}
+          </div>
+
+          {/* @why 固定在面板底部：导出和换种子是这一页最高频的两个动作，
+              让它们永远不用滚、不用切页签 */}
+          <div className="wall__dock">
+            <button type="button" className="btn" onClick={shuffle}>
+              换一片 ↻
+            </button>
+            <button type="button" className="btn btn--primary" onClick={() => void exportImage()} disabled={busy}>
+              {busy ? '导出中…' : `导出 ${FORMATS.find((item) => item.id === format)!.zh}`}
+            </button>
+          </div>
+        </aside>
       </div>
     </div>
   )
@@ -851,37 +1264,16 @@ function WallBody({ version }: { version: string }) {
 
 /* ---------------------------------------------------------------- 控件 */
 
-/**
- * 折叠组。
- * @why 用受控 details 而不是 useState 控制渲染：`<details>` 自带的展开动画和
- *      键盘行为都是免费的，但 `open` 属性一旦和 state 不同步，点一下就会被
- *      下一帧按回原样。这里在 onToggle 里把 DOM 的真值抄回 state。
- */
-function Fold({
-  title,
-  note,
-  initialOpen = false,
-  children,
-}: {
-  title: string
-  note?: string
-  initialOpen?: boolean
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(initialOpen)
+/** 页签里的二级分区：一条细标题 + 内容 */
+function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <details
-      className="fold"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="fold__head">
-        <span className="fold__title">{title}</span>
-        {note && <span className="fold__note">{note}</span>}
-        <span className="fold__caret" aria-hidden="true" />
-      </summary>
-      <div className="fold__body">{children}</div>
-    </details>
+    <section className="wgroup">
+      <h3 className="wgroup__head">
+        <span>{title}</span>
+        {note && <b>{note}</b>}
+      </h3>
+      <div className="wgroup__body">{children}</div>
+    </section>
   )
 }
 
@@ -921,7 +1313,13 @@ function Slider({
   )
 }
 
-/** 数字框 + 滑块：滑块好拧，数字框好精确定位，两个都要 */
+/**
+ * 数字框 + 滑块：滑块好拧，数字框好精确定位，两个都要。
+ *
+ * @constraint 标签行右侧**不重复显示数值**。之前标签右边写 "48 px"、下面数字框
+ *      里又是 48，同一个数出现两次，一行里两个视觉焦点反而看不出哪个能改。
+ *      现在标签行只留单位，值只活在数字框里。
+ */
 function NumberField({
   label,
   value,
@@ -943,10 +1341,7 @@ function NumberField({
     <label className="studio-field">
       <span className="studio-field__head">
         <span>{label}</span>
-        <b>
-          {value}
-          {unit ? ` ${unit}` : ''}
-        </b>
+        {unit && <i className="wall__unit">{unit}</i>}
       </span>
       <div className="studio-row">
         <input
@@ -965,6 +1360,7 @@ function NumberField({
           max={max}
           step={step}
           value={value}
+          aria-label={unit ? `${label}（${unit}）` : label}
           onChange={(event) => onChange(clamp(Number(event.target.value), min, max))}
         />
       </div>
@@ -972,6 +1368,12 @@ function NumberField({
   )
 }
 
+/**
+ * 取色。
+ * @why 色块缩到 34px 宽、颜色值用等宽小字另起一列：原来那个 100% 宽、30px 高的
+ *      色条在白底上就是一大块纯黑，比旁边的滑块重得多，一页里出现四五次之后
+ *      整块面板看起来像被切了几刀。
+ */
 function ColorField({
   label,
   value,
@@ -985,14 +1387,11 @@ function ColorField({
     <label className="studio-field">
       <span className="studio-field__head">
         <span>{label}</span>
-        <b>{value}</b>
       </span>
-      <input
-        className="wall__color"
-        type="color"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <span className="wall__colorrow">
+        <input className="wall__color" type="color" value={value} onChange={(event) => onChange(event.target.value)} />
+        <b>{value.toUpperCase()}</b>
+      </span>
     </label>
   )
 }

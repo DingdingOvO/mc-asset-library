@@ -1,18 +1,23 @@
 /*
- * 背景墙页：左边参数（折叠组）、右边画布。
+ * 背景墙页：画布占主位，参数面板贴在右边。
  *
- * @why 布局锁视口高度、面板自己滚：这一页参数有三十多个，跟着页面一起滚的话
- *      调完下面的「留白」再想改上面的「砖型」得来回滚半天，画布也会被滚出屏幕。
- *      锁住之后画布始终在右边，参数在左边滚，改一下就能看到一下。
+ * @why 画布在左、面板在右（而不是反过来）：这一页的产物是"图"，人第一眼看的是
+ *      图，改参数是第二动作。面板在右也顺手——右手操作滑块时眼睛不用跨过画布。
+ *
+ * @why 面板内部分三段（页签 / 内容 / 底栏），只有中间那段滚。之前的折叠组是
+ *      整块面板一起滚，"导出"永远在几千像素之外；现在导出和换种子常驻底栏。
+ *
+ * @constraint 高度锁在视口内。跟着页面滚的话，改完下面的参数再想改上面的，
+ *      画布早就滚出屏幕了，"改一下看一眼"就不成立了。
  */
 
 .wall-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   height: calc(100dvh - var(--topbar-h));
   min-height: 0;
-  padding: var(--space-5) var(--content-pad) var(--space-4);
+  padding: var(--space-4) var(--content-pad) var(--space-4);
 }
 
 .wall-page .page-head {
@@ -20,31 +25,61 @@
 }
 
 .wall-page .page-lead {
-  max-width: 88ch;
+  max-width: 92ch;
 }
 
 .wall {
   display: grid;
   flex: 1;
-  grid-template-columns: 336px minmax(0, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) 384px;
+  gap: var(--space-3);
   min-height: 0;
 }
 
-/* 面板沿用 .studio-panel 的滚动与内边距，这里只补宽度相关的细节 */
-.wall__panel {
-  min-height: 0;
-}
+/* ---------------------------------------------------------------- 舞台 */
 
 .wall__stage {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   align-items: center;
   justify-content: center;
   min-height: 0;
+  /* @constraint 留白给足：画布贴到边上看不出边界，像图被裁了 */
+  padding: var(--space-5);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  /*
+   * @why 用细网格线而不是交错方块：交错方块是图像软件里"这里透明"的约定，
+   *      放在一面有实底的墙后面，容易被读成"图没铺满"。1px 网格只做取景框的暗示。
+   */
   background:
-    repeating-conic-gradient(from 0deg, var(--surface-muted) 0deg 90deg, var(--surface) 90deg 180deg) 0 0 / 24px 24px;
+    linear-gradient(90deg, var(--border) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(0deg, var(--border) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--surface-muted);
+}
+
+/* 拖 .json 进来时整个舞台亮一下，明确"往这儿扔" */
+.wall__stage--drop {
+  border-color: var(--accent-border);
+  box-shadow: inset 0 0 0 2px var(--accent-muted);
+}
+
+.wall__drop {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  padding: 10px 20px;
+  translate: -50% -50%;
+  border: 1px dashed var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  pointer-events: none;
 }
 
 /*
@@ -78,6 +113,30 @@
   cursor: grabbing;
 }
 
+/* 画布下面那行：左边是尺寸与块数，右边是当前页签 */
+.wall__status {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: center;
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.wall__status-main i {
+  padding: 0 4px;
+  font-style: normal;
+  opacity: 0.55;
+}
+
+/* @constraint 页签提示只在够宽的时候显示：窄屏挤成两行会把画布压矮 */
+.wall__status-side {
+  opacity: 0.7;
+}
+
 .wall__meta {
   margin: 0;
   color: var(--text-subtle);
@@ -106,93 +165,165 @@
   background: var(--accent-muted);
 }
 
+/*
+ * @why 浮在画布上方而不是占一行：提示是一次性的反馈（"换了种子""已导出"），
+ *      占一行会把画布往下顶、每次操作画面都跳一下。3 秒后自己淡掉。
+ */
 .wall__toast {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  max-width: min(90%, 420px);
   margin: 0;
-  padding: 4px 12px;
+  padding: 5px 14px;
+  translate: -50% 0;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-pill);
-  background: var(--accent-muted);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-md);
   color: var(--accent);
   font-size: var(--text-xs);
+  text-align: center;
+  pointer-events: none;
+  animation: wall-toast 3.2s var(--ease-out) forwards;
 }
 
-/* ------------------------------------------------ 折叠组 */
+@keyframes wall-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 
-.fold {
-  border: 1px solid var(--border);
+  8%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------------------------------------------------------------- 面板 */
+
+/*
+ * @constraint 面板挂 .studio-panel 是为了白拿控件样式（studio-field / slider /
+ *      studio-row 都写在 studio.css 里），但它的 overflow-y:auto 必须盖掉：
+ *      整块面板滚的话页签和底栏会跟着滚走。
+ */
+.wall__panel {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.wall__tabs {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.wall__tab {
+  padding: 7px 0;
+  border: 0;
   border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.wall__tab:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.wall__tab[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 中间那段：唯一会滚的区域 */
+.wall__panel > .wall__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  /* @constraint 底部留得比顶部多：不然滚到底时最后一行滑块正好贴着底栏，
+      像是被"切"掉了 */
+  padding: var(--space-4) var(--space-4) var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.wall__dock {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 6px;
+  padding: 10px;
+  border-top: 1px solid var(--border);
   background: var(--surface);
 }
 
-.fold + .fold {
-  margin-top: 0;
+/* ---------------------------------------------------------------- 分区 */
+
+.wgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.fold__head {
+.wgroup + .wgroup {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.wgroup__head {
   display: flex;
   gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--text);
-  font-size: var(--text-sm);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 10.5px;
   font-weight: 600;
-  user-select: none;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
 }
 
-.fold__head::-webkit-details-marker {
-  display: none;
-}
-
-.fold__head:hover {
-  color: var(--accent);
-}
-
-.fold__title {
-  flex: 0 0 auto;
-}
-
-.fold__note {
-  flex: 1 1 auto;
+.wgroup__head b {
   min-width: 0;
   overflow: hidden;
   color: var(--text-subtle);
-  font-size: var(--text-xs);
+  font-size: 10.5px;
   font-weight: 400;
-  text-align: right;
+  letter-spacing: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 小三角：用边框画，省一个图标 */
-.fold__caret {
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid currentcolor;
-  border-bottom: 1.5px solid currentcolor;
-  rotate: 45deg;
-  translate: 0 -2px;
-  opacity: 0.7;
-  transition: rotate 140ms ease, translate 140ms ease;
-}
-
-.fold[open] > .fold__head .fold__caret {
-  rotate: -135deg;
-  translate: 0 2px;
-}
-
-.fold__body {
+.wgroup__body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 10px 12px;
+  gap: 10px;
 }
 
-/* ------------------------------------------------ 比例与纹理 */
+/* ------------------------------------------------ 比例、尺寸、纹理 */
 
-/* 比例选择：方块示意 + 名字 */
+/* 比例选择：方块示意 + 名字，8 个正好四列两行 */
 .ratio-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -234,6 +365,78 @@
   opacity: 0.75;
 }
 
+/* 长边快捷：六个数字，一行排开 */
+.size-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.size {
+  padding: 5px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.size:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.size[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-muted);
+  color: var(--accent);
+}
+
+/* 比例对照小抄：两列，左边比例右边用途 */
+.wall__cheat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.wall__cheat > div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.wall__cheat > .is-on {
+  background: var(--accent-muted);
+}
+
+.wall__cheat dt {
+  flex: 0 0 42px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wall__cheat > .is-on dt {
+  color: var(--accent);
+}
+
+.wall__cheat dd {
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 预设风格 */
 .preset-list {
   display: flex;
@@ -259,11 +462,10 @@
   color: var(--text);
 }
 
-/* 纹理族有 6 个，三列两行正好 */
 /* @constraint 材质 chip 必须换行：全局 .chips 是"单行横向滚动"（素材页一行放几十个
    缩略图时好使），但材质有十四五个，横着滑既看不见总数也不知道还有多少，手机上
    还会把最后一个 chip 切一半，看着像样式坏了 */
-.wall__panel .chips {
+.wall__body .chips {
   flex-wrap: wrap;
   overflow-x: visible;
 }
@@ -325,7 +527,7 @@
 
 .wrow {
   display: grid;
-  grid-template-columns: 18px minmax(0, 62px) minmax(0, 1fr) 18px 14px;
+  grid-template-columns: 18px minmax(0, 66px) minmax(0, 1fr) 18px 14px;
   gap: 6px;
   align-items: center;
 }
@@ -384,14 +586,57 @@
   gap: var(--space-2) var(--space-4);
 }
 
-.wall__color {
-  width: 100%;
+/*
+ * 取色：一个 34px 的色块 + 十六进制值，不是一整条 100% 宽的色带。
+ * @why 原来那条 30px 高、撑满宽度的纯色条，在白底上比旁边的滑块重得多；
+ *      一页里出现四五次之后，面板看起来像被切了几刀。
+ */
+.wall__colorrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   height: 30px;
-  padding: 2px;
+  padding: 0 10px 0 4px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
+}
+
+.wall__color {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
   cursor: pointer;
+  appearance: none;
+}
+
+.wall__color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.wall__color::-webkit-color-swatch {
+  border: 0;
+  border-radius: 2px;
+}
+
+.wall__colorrow b {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* 数字框顶上那行右侧的单位：只标单位，不重复数值 */
+.wall__unit {
+  color: var(--text-subtle);
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.04em;
 }
 
 /* 数字框比滑块窄：它只是用来精确定位的。种子是 10 位数，留够 84px 才不截断 */
@@ -411,8 +656,24 @@
   appearance: none;
 }
 
-.wall__export {
+.wall__wide {
   width: 100%;
+}
+
+/* 假装成按钮的文件选择：真按钮点不出文件框，label 才点得开 */
+.wall__file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.wall__file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .wall__import {
@@ -420,6 +681,35 @@
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.5;
+}
+
+/* 折叠的"粘贴文本"：不常用，收起来省地方 */
+.wall__paste summary {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  list-style: none;
+}
+
+.wall__paste summary::-webkit-details-marker {
+  display: none;
+}
+
+.wall__paste summary::before {
+  content: '▸ ';
+  opacity: 0.6;
+}
+
+.wall__paste[open] summary::before {
+  content: '▾ ';
+}
+
+.wall__paste[open] summary {
+  margin-bottom: 8px;
+}
+
+.wall__paste textarea {
+  margin-bottom: 8px;
 }
 
 /* 本地存档：一行一个名字，点名字套用、点叉删掉 */
@@ -473,7 +763,7 @@
   color: var(--accent);
 }
 
-/* 遮罩有 7 档，用网格排：两行四列，比 flex 换行整齐 */
+/* 遮罩有 7 档，用网格排：四列两行，比 flex 换行整齐 */
 .segmented--wrap {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -481,18 +771,44 @@
 }
 
 /* @constraint 必须写在 --wrap 之后：两者特异性相同，靠顺序决定谁生效 */
-.segmented--grid6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+.segmented--grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
 }
 
-.segmented--wrap .segmented__item {
+.segmented--wrap .segmented__item,
+.segmented--grid3 .segmented__item {
   padding-inline: 2px;
   font-size: var(--text-xs);
 }
 
+/* 族名后面挂一个数量，省得点进去才发现这族是空的 */
+.segmented__count {
+  margin-left: 4px;
+  color: var(--text-subtle);
+  font-size: 9.5px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.segmented__item[aria-pressed='true'] .segmented__count {
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* ------------------------------------------------ 窄屏 */
+
+@media (max-width: 1180px) {
+  .wall {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
 @media (max-width: 1000px) {
   .wall-page {
-    /* @constraint 手机上不锁视口高度：面板很长，锁住之后只能在巴掌大的框里滚 */
+    /* @constraint 窄屏不锁视口高度：面板内容会变长，锁住之后只能在巴掌大的框里滚 */
     height: auto;
     padding: var(--space-3);
   }
@@ -501,13 +817,56 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* @constraint 手机上先把图放前面：参数面板很长，滚半天才看到成果 */
+  /* @constraint 窄屏把图放前面：参数面板更长，滚半天才看到成果 */
   .wall__stage {
     order: -1;
-    min-height: 220px;
+    min-height: 240px;
   }
 
   .wall__canvas {
-    max-height: 48vh;
+    max-height: 44vh;
+  }
+
+  /* 手机上面板自然铺开，不需要内部滚动 */
+  .wall__panel {
+    overflow: visible;
+  }
+
+  .wall__panel > .wall__body {
+    overflow: visible;
+  }
+
+  /*
+   * @why 手机上必须把页签钉住：面板一铺开就是一整屏多，滚到「质感」想切
+   *      「材质」得先滚回顶部。底栏只在真手机（≤560px）才吸底——平板上吸底
+   *      会浮在还没滚到的内容上面，看着像少了一组参数。
+   */
+  .wall__tabs {
+    position: sticky;
+    top: var(--topbar-h);
+    z-index: 2;
+  }
+
+  .wall__status-side {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .wall__tab {
+    font-size: 11px;
+  }
+
+  .wall__stage {
+    min-height: 180px;
+    padding: var(--space-2);
+  }
+
+  /* 手机上导出按钮吸底：面板太长，滚到底再导出太费劲 */
+  .wall__dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: 0 -8px 16px -12px rgb(0 0 0 / 35%);
   }
 }

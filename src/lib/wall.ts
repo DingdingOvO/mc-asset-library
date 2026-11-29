@@ -1062,8 +1062,17 @@ export function encodeWall(options: WallOptions): string {
  */
 export function decodeWall(text: string): WallOptions | null {
   try {
-    const raw = JSON.parse(text) as Record<string, unknown>
-    if (!raw || typeof raw !== 'object') return null
+    return decodeOptions(JSON.parse(text))
+  } catch {
+    return null
+  }
+}
+
+/** decodeWall 的对象版：配方文件里已经 parse 过一遍，不用再 stringify 回去 */
+export function decodeOptions(input: unknown): WallOptions | null {
+  try {
+    const raw = input as Record<string, unknown>
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
     const next: WallOptions = { ...DEFAULT_WALL }
     const num = (key: keyof WallOptions, min: number, max: number): void => {
       const value = raw[key as string]
@@ -1147,3 +1156,104 @@ export function decodeWall(text: string): WallOptions | null {
     return null
   }
 }
+
+/* ------------------------------------------------------------ 配方文件 */
+
+/** 配方文件的格式标记。别的工具读到 `format: "mc-wall"` 就知道这是背景墙配方 */
+export const RECIPE_FORMAT = 'mc-wall'
+export const RECIPE_VERSION = 1
+
+export interface WallRecipeFile {
+  format: typeof RECIPE_FORMAT
+  version: number
+  generator: string
+  name: string
+  note: string
+  createdAt: string
+  size: { width: number; height: number }
+  /** 用到的纹理 id，纯给人看/给脚本预判，渲染只认 options.layers */
+  textures: string[]
+  options: WallOptions
+}
+
+/**
+ * 打包成一份带元信息的配方文件。
+ *
+ * @why 存成 `.json` 而不是继续复制那串压缩 JSON：压缩版为了塞进网址把
+ *      `layers` 压成了 `[id, 权重]` 的二元数组，人打开看到一坨数组根本
+ *      判断不出这面墙用了什么；而且没有名字、没有画幅摘要，存十个文件之后
+ *      就分不清谁是谁。文件版只在本地落盘，不受网址长度约束，可以宽松可读。
+ */
+export function toRecipeFile(
+  options: WallOptions,
+  meta: { name?: string; note?: string } = {},
+): WallRecipeFile {
+  return {
+    format: RECIPE_FORMAT,
+    version: RECIPE_VERSION,
+    generator: 'MC 素材库 · 背景墙',
+    name: meta.name?.trim() ?? '',
+    note: meta.note?.trim() ?? '',
+    createdAt: new Date().toISOString(),
+    size: { width: options.width, height: options.height },
+    textures: options.layers.map((item) => item.id),
+    options,
+  }
+}
+
+/** 落盘用的文本：2 空格缩进 + 结尾换行，git diff 和编辑器里都能读 */
+export function recipeText(options: WallOptions, meta: { name?: string; note?: string } = {}): string {
+  return `${JSON.stringify(toRecipeFile(options, meta), null, 2)}\n`
+}
+
+/** 文件名：尺寸 + 种子，同名配方不会互相覆盖，一眼能看出画幅 */
+export function recipeFileName(options: WallOptions, name?: string): string {
+  const slug = (name ?? '')
+    .trim()
+    .replace(/[\\/:*?"<>|\s]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24)
+  const tail = `${options.width}x${options.height}-${options.seed}`
+  return `mc-wall-${slug ? `${slug}-` : ''}${tail}.json`
+}
+
+export interface ParsedRecipe {
+  name: string
+  note: string
+  options: WallOptions
+}
+
+/**
+ * 读一份配方：三种都认。
+ *
+ * 1. 专用配方文件（带 `format` / `options`）
+ * 2. 旧版复制出来的压缩 JSON（`layers` 是二元数组）
+ * 3. 只写了参数的对象
+ *
+ * @constraint `format` 存在但不是 `mc-wall` 时必须拒绝——面板上还有一个
+ *      「导出的图」和别的工具的 JSON，硬把别人的文件当配方读会得到一面
+ *      莫名其妙的墙，比报错更让人困惑。
+ */
+export function parseRecipe(text: string): ParsedRecipe | null {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  let raw: unknown
+  try {
+    raw = JSON.parse(trimmed)
+  } catch {
+    return null
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  if (typeof record.format === 'string' && record.format !== RECIPE_FORMAT) return null
+
+  const source = record.options && typeof record.options === 'object' ? record.options : record
+  const options = decodeOptions(source)
+  if (!options) return null
+  return {
+    name: typeof record.name === 'string' ? record.name : '',
+    note: typeof record.note === 'string' ? record.note : '',
+    options,
+  }
+}
+
