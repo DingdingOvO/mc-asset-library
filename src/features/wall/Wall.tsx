@@ -27,6 +27,12 @@ import { textureSrc } from '@/lib/mc'
 import { useLibrary } from '@/lib/useLibrary'
 import './wall.css'
 
+/** 某个方块属于哪一族。方块是全库唯一的，找不到就退回第一族 */
+function familyOf(id: string): string {
+  const hit = TEXTURE_GROUPS.find((group) => group.items.some((item) => item.id === id))
+  return hit?.id ?? TEXTURE_GROUPS[0]!.id
+}
+
 /** 预览宽度上限。再宽就只是白烧 CPU，导出的还是全尺寸 */
 const PREVIEW_WIDTH = 1280
 
@@ -49,8 +55,12 @@ function WallBody({ version }: { version: string }) {
   const [cell, setCell] = useState(48)
   /** 铺墙的方块：只用一种。混铺会让每格颜色都不一样，整面墙变花 */
   const [texture, setTexture] = useState(preset.texture)
-  /** 当前看的材质族。182 种全铺出来要滚十几屏，一次只显示一族 */
-  const [family, setFamily] = useState(TEXTURE_GROUPS[0]!.id)
+  /**
+   * 当前看的材质族。182 种全铺出来要滚十几屏，一次只显示一族。
+   * @why 初值取「当前方块所在的那一族」而不是第一族：默认预设是苔石砖，
+   *      停在「石」族时下面一个选中的都没有，看着像没选中任何方块。
+   */
+  const [family, setFamily] = useState(() => familyOf(preset.texture))
   const [rotate, setRotate] = useState(false)
   const [mirror, setMirror] = useState(false)
   const [jitter, setJitter] = useState(preset.options?.jitter ?? 0)
@@ -140,6 +150,7 @@ function WallBody({ version }: { version: string }) {
     const next = WALL_PRESETS.find((item) => item.id === id)
     if (!next) return
     setTexture(next.texture)
+    setFamily(familyOf(next.texture))
     setTint(next.options?.tint ?? null)
     if (next.options?.vignette !== undefined) setVignette(next.options.vignette)
     if (next.options?.jitter !== undefined) setJitter(next.options.jitter)
@@ -194,6 +205,7 @@ function WallBody({ version }: { version: string }) {
     setLongEdge(longEdgeHit)
     setCell(next.cell)
     setTexture(next.texture)
+    setFamily(familyOf(next.texture))
     setRotate(next.rotate)
     setMirror(next.mirror)
     setJitter(next.jitter)
