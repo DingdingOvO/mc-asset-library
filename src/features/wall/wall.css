@@ -24,7 +24,13 @@
   flex: 0 0 auto;
 }
 
+/*
+ * @why 画布要粘住：参数面板竖着排到一千五百多像素，滚到「配方」那一段时
+ *      画布已经出屏了，改一次参数就得滚回去看结果。粘住之后两边同时可见。
+ */
 .wall__stage {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--space-4));
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -52,9 +58,15 @@
   image-rendering: pixelated;
 }
 
+/*
+ * @why 加一层底：舞台底色是交错方块，灰字直接压在上面几乎读不出来。
+ */
 .wall__meta {
   margin: 0;
-  color: var(--text-subtle);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--text-muted);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -203,18 +215,13 @@
 /* 这一族已经选了几个：切到别的族后已选材质看不见了，靠这个数字提醒 */
 .family__dot {
   position: absolute;
-  top: -5px;
-  right: -4px;
-  min-width: 14px;
-  padding: 0 3px;
-  border-radius: var(--radius-pill);
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: var(--accent);
-  color: var(--accent-contrast);
-  font-family: var(--font-mono);
-  font-size: 9px;
   font-style: normal;
-  line-height: 14px;
-  text-align: center;
 }
 
 /*
@@ -225,4 +232,49 @@
 .wall__panel .chips {
   flex-wrap: wrap;
   overflow: visible;
+}
+
+/*
+ * 预设分组：深色 / 浅色。
+ * @why 组标题后面跟一句「配亮字 / 配深字」，比只写深色浅色省一次试错——
+ *      背景墙挑错的代价是把整张图重铺一遍。
+ */
+.preset-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preset-group + .preset-group {
+  margin-top: 9px;
+}
+
+.preset-group__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-subtle);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.preset-group__label i {
+  font-style: normal;
+  letter-spacing: 0;
+  opacity: 0.72;
+}
+
+.preset-group__label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* 当前套用的预设：不亮的话，改了方块之后没人知道现在这面墙还是不是那一档 */
+.preset[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-weight: 600;
 }

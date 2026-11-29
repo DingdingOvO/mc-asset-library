@@ -267,43 +267,110 @@ export const TEXTURE_GROUPS: { id: string; zh: string; items: { id: string; zh: 
 export const WALL_TEXTURES: { id: string; zh: string }[] = TEXTURE_GROUPS.flatMap((group) => group.items)
 
 /** 预设：一键换风格 */
-export const WALL_PRESETS: {
+/**
+ * 预设：一键换风格。
+ *
+ * @constraint 一个预设只用**一种**方块。
+ *      混两三种的结果是每格颜色都不一样：石头配木板是花布，雪块配云杉是棋盘。
+ *      一面墙好看靠的是同一种材质铺满、靠缝和明暗出结构，不是靠配色。
+ * @constraint 预设必须把自己的暗角、抖动一起带上。只换方块不换暗角的话，浅色
+ *      预设会被默认 0.32 的暗角压成灰墙，「浅色」这个名字就成了假话。
+ * @why 分「深色 / 浅色」两组：墙是当背景用的，先决定配亮字还是配深字，再挑材质。
+ */
+export interface WallPreset {
   id: string
   zh: string
   hint: string
-  textures: string[]
-  tint?: string
-}[] = [
+  /** 深色墙配亮字，浅色墙配深字 */
+  tone: 'dark' | 'light'
+  texture: string
+  /** 预设自带的微调。没写的沿用界面当前值 */
+  options?: Partial<Pick<WallOptions, 'vignette' | 'jitter' | 'gap' | 'tint'>>
+}
+
+export const WALL_PRESETS: WallPreset[] = [
+  /* ---------------------------------------------------------------- 深色 */
   {
     id: 'ruins',
     zh: '废弃城堡',
-    hint: '石头 + 苔石砖，做暗色背景很稳',
-    textures: ['block/stone', 'block/cobblestone', 'block/mossy_stone_bricks', 'block/stone_bricks'],
+    hint: '苔石砖，暗灰带绿，配亮字很稳',
+    tone: 'dark',
+    texture: 'block/mossy_stone_bricks',
+    options: { vignette: 0.28, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'nether',
     zh: '下界要塞',
-    hint: '暗红砖面，配红色标题很出效果',
-    textures: ['block/nether_bricks', 'block/black_concrete', 'block/polished_deepslate'],
-    tint: '#ff7a5c',
-  },
-  {
-    id: 'wood',
-    zh: '木屋',
-    hint: '木板拼出的暖色墙',
-    textures: ['block/oak_planks', 'block/spruce_planks', 'block/dark_oak_planks'],
-  },
-  {
-    id: 'toon',
-    zh: '糖果色',
-    hint: '高饱和混凝土，适合做活动图',
-    textures: ['block/white_concrete', 'block/gray_concrete', 'block/gold_block', 'block/emerald_block'],
+    hint: '下界砖，暗红一面墙',
+    tone: 'dark',
+    texture: 'block/nether_bricks',
+    options: { vignette: 0.26, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'deep',
     zh: '深井',
-    hint: '几乎全黑，只在暗处有细节',
-    textures: ['block/black_concrete', 'block/polished_deepslate', 'block/deepslate_tiles'],
+    hint: '深板岩瓦，几乎全黑但看得出砖缝',
+    tone: 'dark',
+    texture: 'block/deepslate_tiles',
+    options: { vignette: 0.34, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'darkwood',
+    zh: '暗木屋',
+    hint: '深色橡木，暖黑棕',
+    tone: 'dark',
+    texture: 'block/dark_oak_planks',
+    options: { vignette: 0.26, jitter: 0, gap: 2, tint: null },
+  },
+
+  /* ---------------------------------------------------------------- 浅色 */
+  {
+    id: 'wood',
+    zh: '木屋',
+    hint: '橡木木板，最常用的暖木色',
+    tone: 'light',
+    texture: 'block/oak_planks',
+    options: { vignette: 0.12, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'birch',
+    zh: '白桦小屋',
+    hint: '白桦木板，米白偏暖',
+    tone: 'light',
+    texture: 'block/birch_planks',
+    options: { vignette: 0.14, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'sakura',
+    zh: '樱花庭院',
+    hint: '樱花木板，淡粉木色',
+    tone: 'light',
+    texture: 'block/cherry_planks',
+    options: { vignette: 0.14, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'coast',
+    zh: '白沙海岸',
+    hint: '砂岩，暖白带横纹',
+    tone: 'light',
+    texture: 'block/cut_sandstone',
+    options: { vignette: 0.12, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'cream',
+    zh: '奶油石屋',
+    hint: '方解石，接近纯白',
+    tone: 'light',
+    texture: 'block/calcite',
+    options: { vignette: 0.1, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'snow',
+    zh: '雪原',
+    hint: '雪块，最亮的一档',
+    tone: 'light',
+    texture: 'block/snow',
+    options: { vignette: 0.08, jitter: 0, gap: 2, tint: null },
   },
 ]
 
@@ -313,9 +380,13 @@ export interface WallOptions {
   height: number
   /** 每格边长（像素）。越小格子越密 */
   cell: number
-  /** 参与随机的纹理 id */
-  textures: string[]
-  /** 随机 90° 旋转 */
+  /** 铺墙用的方块，只用一种 */
+  texture: string
+  /**
+   * 随机 90° 旋转。
+   * @constraint 默认关。木板这类有方向的纹理转 90° 就变成竖纹，一格横一格竖，
+   *      又回到"混着铺"的观感了。
+   */
   rotate: boolean
   /** 随机镜像 */
   mirror: boolean
@@ -327,8 +398,6 @@ export interface WallOptions {
   vignette: number
   /** 砖缝宽度（像素），0 表示不留缝 */
   gap: number
-  /** 错缝砌筑：奇数行整体右移半格 */
-  bond: boolean
   /** 随机种子，同一个种子结果一样 */
   seed: number
 }
@@ -389,6 +458,39 @@ function variantsOf(url: string, image: HTMLImageElement): HTMLCanvasElement[] {
   return made
 }
 
+/**
+ * 一张纹理的平均亮度（0~255）。
+ *
+ * @why 砖缝的深浅必须跟着底色走：同样是 rgba(0,0,0,0.32)，压在深板岩上几乎看不见，
+ *      压在雪块上就是一张格子纸。按亮度算一档，浅色墙的缝才不会抢戏。
+ */
+const lumas = new Map<string, number>()
+
+function meanLuma(url: string, image: HTMLImageElement): number {
+  const hit = lumas.get(url)
+  if (hit !== undefined) return hit
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth || 16
+  canvas.height = image.naturalHeight || 16
+  const ctx = canvas.getContext('2d')
+  let value = 128
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(image, 0, 0)
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    let sum = 0
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if ((data[i + 3] ?? 0) < 200) continue
+      sum += 0.299 * (data[i] ?? 0) + 0.587 * (data[i + 1] ?? 0) + 0.114 * (data[i + 2] ?? 0)
+      count += 1
+    }
+    if (count > 0) value = sum / count
+  }
+  lumas.set(url, value)
+  return value
+}
+
 export interface WallResult {
   cols: number
   rows: number
@@ -412,41 +514,31 @@ export async function renderWall(
   const ctx = canvas.getContext('2d')
   if (!ctx) return { cols: 0, rows: 0, used: 0 }
 
-  const ids = options.textures.length > 0 ? options.textures : ['block/stone']
-  const loaded = await Promise.all(
-    ids.map(async (id) => {
-      const url = textureSrc(id)
-      const image = await loadImage(url)
-      return image ? { id, url, image } : null
-    }),
-  )
-  const pools = loaded.filter((item): item is { id: string; url: string; image: HTMLImageElement } => item !== null)
-  if (pools.length === 0) return { cols: 0, rows: 0, used: 0 }
+  const id = options.texture || 'block/stone'
+  const url = textureSrc(id)
+  const image = await loadImage(url)
+  if (!image) return { cols: 0, rows: 0, used: 0 }
 
-  const stacks = pools.map((item) => variantsOf(item.url, item.image))
+  const stack = variantsOf(url, image)
   const cols = Math.ceil(width / cell)
   const rows = Math.ceil(height / cell)
   const rand = random(options.seed || 1)
 
+  /**
+   * @constraint 每一格都落在 (col*cell, row*cell) 上，不偏移。
+   *      错缝砌筑看着像砖墙，但整面墙的缝就再也对不齐，人眼盯着会一直觉得歪；
+   *      背景墙是给人当底图用的，整齐比"像砖墙"重要。
+   */
   ctx.imageSmoothingEnabled = false
   for (let row = 0; row < rows; row += 1) {
-    /**
-     * @why 错缝：整面墙每行都对齐的话，竖缝会连成一条条贯穿线，看起来像网格
-     *      而不是砌起来的墙。奇数行右移半格之后，竖缝被错开，砖墙的观感立刻出来。
-     */
-    const shift = options.bond && row % 2 === 1 ? cell / 2 : 0
-    // @constraint 错缝行要从 -1 开始补一列：右移半格后最左边会空出半格，
-    //      不补就是一条贯穿上下的黑边
-    for (let col = -1; col <= cols; col += 1) {
-      const index = Math.floor(rand() * stacks.length)
-      const stack = stacks[index]!
+    for (let col = 0; col < cols; col += 1) {
       // 抖动按"档"算：0.11 是一档，最多上下各两档
       const spread = options.jitter / 0.11
       const levelIndex = options.jitter > 0
         ? Math.max(0, Math.min(LEVELS.length - 1, 2 + Math.round((rand() - 0.5) * 2 * spread)))
         : 2
       const level = stack[levelIndex]!
-      const x = col * cell + shift
+      const x = col * cell
       const y = row * cell
       const turn = options.rotate ? Math.floor(rand() * 4) : 0
       const flip = options.mirror && rand() < 0.5
@@ -466,29 +558,32 @@ export async function renderWall(
 
   /**
    * 砖缝。
-   * @why 不留缝时，相邻两格的纹理直接拼在一起，看起来是一张噪点图；
-   *      压一圈暗边之后每一格才有"一块砖"的边界，整面墙立刻有砌筑感。
+   * @why 一种方块铺满时，相邻两格的纹理一模一样，不留缝就分不出"一块砖"，
+   *      看起来像一张拉伸的贴图。压一圈暗边之后整面墙才有砌筑感。
    * @constraint 用半透明黑而不是纯黑：纯黑在高光材质（金块、铁块）上会像网格线。
    */
   if (options.gap > 0) {
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)'
+    /**
+     * @constraint 透明度跟着方块亮度走：亮底用 0.1 左右的细线，暗底才压到 0.34。
+     *      固定 0.32 的话，雪块和方解石会被切成稿纸。
+     */
+    const luma = meanLuma(url, image)
+    const alpha = Math.min(0.34, Math.max(0.06, 0.06 + (0.3 * (255 - luma)) / 255))
+    ctx.strokeStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`
     ctx.lineWidth = options.gap
     for (let row = 0; row <= rows; row += 1) {
-      const y = row * cell
+      const y = Math.min(row * cell, height)
       ctx.beginPath()
       ctx.moveTo(0, y)
       ctx.lineTo(width, y)
       ctx.stroke()
     }
-    for (let row = 0; row < rows; row += 1) {
-      const shift = options.bond && row % 2 === 1 ? cell / 2 : 0
-      for (let col = 0; col <= cols; col += 1) {
-        const x = col * cell + shift
-        ctx.beginPath()
-        ctx.moveTo(x, row * cell)
-        ctx.lineTo(x, (row + 1) * cell)
-        ctx.stroke()
-      }
+    for (let col = 0; col <= cols; col += 1) {
+      const x = Math.min(col * cell, width)
+      ctx.beginPath()
+      ctx.moveTo(x, 0)
+      ctx.lineTo(x, height)
+      ctx.stroke()
     }
   }
 
@@ -514,7 +609,7 @@ export async function renderWall(
     ctx.fillRect(0, 0, width, height)
   }
 
-  return { cols, rows, used: pools.length }
+  return { cols, rows, used: 1 }
 }
 
 /** 按长边和比例算实际像素尺寸 */
@@ -543,8 +638,8 @@ export interface WallRecipe {
   createdAt: string
   name: string
   size: { width: number; height: number }
-  /** 用到的方块，纯给人看；渲染只认 options.textures */
-  textures: string[]
+  /** 用到的方块，纯给人看；渲染只认 options.texture */
+  texture: string
   options: WallOptions
 }
 
@@ -556,7 +651,7 @@ export function toRecipe(options: WallOptions, name = ''): WallRecipe {
     createdAt: new Date().toISOString(),
     name: name.trim(),
     size: { width: options.width, height: options.height },
-    textures: options.textures,
+    texture: options.texture,
     options,
   }
 }
@@ -606,10 +701,16 @@ export function parseRecipe(text: string): ParsedRecipe | null {
   if (typeof record.format === 'string' && record.format !== RECIPE_FORMAT) return null
 
   const source = (record.options && typeof record.options === 'object' ? record.options : record) as Record<string, unknown>
-  const textures = Array.isArray(source.textures)
+  /**
+   * @why 兼容两种写法：新版只存一个 `texture`，旧配方是 `textures` 数组。
+   *      旧配方取第一个——混铺那一版存下来的墙没法原样复现了，但至少读得回来。
+   */
+  const single = typeof source.texture === 'string' ? source.texture : ''
+  const legacy = Array.isArray(source.textures)
     ? source.textures.filter((item): item is string => typeof item === 'string')
     : []
-  if (textures.length === 0) return null
+  const texture = single || legacy[0] || ''
+  if (!texture) return null
 
   return {
     name: typeof record.name === 'string' ? record.name : '',
@@ -617,14 +718,13 @@ export function parseRecipe(text: string): ParsedRecipe | null {
       width: Math.round(pick(source, 'width', 1440, 16, 8192)),
       height: Math.round(pick(source, 'height', 810, 16, 8192)),
       cell: Math.round(pick(source, 'cell', 48, 4, 48)),
-      textures,
-      rotate: source.rotate !== false,
-      mirror: source.mirror !== false,
-      jitter: pick(source, 'jitter', 0.14, 0, 0.3),
+      texture,
+      rotate: source.rotate === true,
+      mirror: source.mirror === true,
+      jitter: pick(source, 'jitter', 0.12, 0, 0.3),
       tint: typeof source.tint === 'string' ? source.tint : null,
-      vignette: pick(source, 'vignette', 0.32, 0, 0.9),
+      vignette: pick(source, 'vignette', 0.24, 0, 0.9),
       gap: Math.round(pick(source, 'gap', 2, 0, 8)),
-      bond: source.bond !== false,
       seed: Math.round(pick(source, 'seed', 1, 1, 1e9)),
     },
   }

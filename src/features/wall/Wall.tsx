@@ -47,16 +47,18 @@ function WallBody({ version }: { version: string }) {
   const [ratioId, setRatioId] = useState(RATIOS[0]!.id)
   const [longEdge, setLongEdge] = useState(SIZES[1]!)
   const [cell, setCell] = useState(48)
-  const [picked, setPicked] = useState<string[]>(preset.textures)
+  /** 铺墙的方块：只用一种。混铺会让每格颜色都不一样，整面墙变花 */
+  const [texture, setTexture] = useState(preset.texture)
   /** 当前看的材质族。182 种全铺出来要滚十几屏，一次只显示一族 */
   const [family, setFamily] = useState(TEXTURE_GROUPS[0]!.id)
-  const [rotate, setRotate] = useState(true)
-  const [mirror, setMirror] = useState(true)
-  const [jitter, setJitter] = useState(0.14)
-  const [vignette, setVignette] = useState(0.32)
+  const [rotate, setRotate] = useState(false)
+  const [mirror, setMirror] = useState(false)
+  const [jitter, setJitter] = useState(preset.options?.jitter ?? 0)
+  const [vignette, setVignette] = useState(preset.options?.vignette ?? 0.32)
   const [gap, setGap] = useState(2)
-  const [bond, setBond] = useState(true)
-  const [tint, setTint] = useState<string | null>(preset.tint ?? null)
+  const [tint, setTint] = useState<string | null>(preset.options?.tint ?? null)
+  /** 当前套用的预设。改了方块就清空——不然按钮一直亮着，说的却不是这面墙 */
+  const [presetId, setPresetId] = useState<string | null>(preset.id)
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
   const [stat, setStat] = useState({ cols: 0, rows: 0 })
   const [busy, setBusy] = useState(false)
@@ -72,17 +74,16 @@ function WallBody({ version }: { version: string }) {
       width: Math.max(16, Math.round(width * scale)),
       height: Math.max(16, Math.round(height * scale)),
       cell: Math.max(2, Math.round(cell * scale)),
-      textures: picked,
+      texture,
       rotate,
       mirror,
       jitter,
       tint,
       vignette,
       gap,
-      bond,
       seed,
     }),
-    [width, height, cell, picked, rotate, mirror, jitter, tint, vignette, gap, bond, seed],
+    [width, height, cell, texture, rotate, mirror, jitter, tint, vignette, gap, seed],
   )
 
   /**
@@ -120,21 +121,31 @@ function WallBody({ version }: { version: string }) {
     }
   }, [optionsOf, version, width, height])
 
-  const toggleTexture = (id: string): void => {
-    setPicked((list) => {
-      if (list.includes(id)) {
-        // @constraint 至少留一种，全不选等于一面空白墙
-        return list.length === 1 ? list : list.filter((item) => item !== id)
-      }
-      return [...list, id]
-    })
+  /**
+   * 换方块。
+   * @why 单选而不是多选：多选是把两三种材质混着铺，格子挨着就因为明暗不同而跳，
+   *      一面墙看下来像补丁。想要层次靠暗角和缝，不靠堆材质。
+   */
+  const pickTexture = (id: string): void => {
+    setTexture(id)
+    setPresetId(null)
   }
 
+  /**
+   * 套用预设。
+   * @why 连暗角一起换：浅色预设配 0.32 的暗角，边上一圈灰，看着就不像浅色墙了。
+   *      每档预设把自家暗角写死，人点哪一档，出来的图就是那一档该有的明暗。
+   */
   const applyPreset = (id: string): void => {
     const next = WALL_PRESETS.find((item) => item.id === id)
     if (!next) return
-    setPicked(next.textures)
-    setTint(next.tint ?? null)
+    setTexture(next.texture)
+    setTint(next.options?.tint ?? null)
+    if (next.options?.vignette !== undefined) setVignette(next.options.vignette)
+    if (next.options?.jitter !== undefined) setJitter(next.options.jitter)
+    if (next.options?.gap !== undefined) setGap(next.options.gap)
+
+    setPresetId(next.id)
   }
 
   const toggleTint = (checked: boolean): void => setTint(checked ? '#5b7cff' : null)
@@ -182,16 +193,15 @@ function WallBody({ version }: { version: string }) {
     setRatioId(ratioHit.id)
     setLongEdge(longEdgeHit)
     setCell(next.cell)
-    setPicked(next.textures)
+    setTexture(next.texture)
     setRotate(next.rotate)
     setMirror(next.mirror)
     setJitter(next.jitter)
     setTint(next.tint)
     setVignette(next.vignette)
     setGap(next.gap)
-    setBond(next.bond)
     setSeed(next.seed)
-    setNote(`已读入${parsed.name ? `「${parsed.name}」` : '配方'}：${next.width} × ${next.height}，${next.textures.length} 种方块。`)
+    setNote(`已读入${parsed.name ? `「${parsed.name}」` : '配方'}：${next.width} × ${next.height}，方块 ${next.texture.replace('block/', '')}。`)
   }
 
   return (
@@ -266,22 +276,35 @@ function WallBody({ version }: { version: string }) {
           <h2 className="studio-group">
             风格 <span className="studio-group__note">先挑个预设，再改细节</span>
           </h2>
-          <div className="preset-list">
-            {WALL_PRESETS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="preset"
-                onClick={() => applyPreset(item.id)}
-                title={item.hint}
-              >
-                {item.zh}
-              </button>
-            ))}
-          </div>
+          {/*
+            @why 按明暗分组，而不是一列排开：墙的用途决定的是「配亮字还是配深字」，
+            跟材质好不好看无关。深色五个、浅色六个，分组之后一眼就知道往哪边找。
+          */}
+          {(['dark', 'light'] as const).map((tone) => (
+            <div key={tone} className="preset-group">
+              <span className="preset-group__label">
+                {tone === 'dark' ? '深色' : '浅色'}
+                <i>{tone === 'dark' ? '配亮字' : '配深字'}</i>
+              </span>
+              <div className="preset-list">
+                {WALL_PRESETS.filter((item) => item.tone === tone).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="preset"
+                    aria-pressed={item.id === presetId}
+                    onClick={() => applyPreset(item.id)}
+                    title={item.hint}
+                  >
+                    {item.zh}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
 
           <h2 className="studio-group">
-            纹理 <span className="studio-group__note">至少留一种 · 共 {WALL_TEXTURES.length} 种</span>
+            方块 <span className="studio-group__note">一次只用一种 · 共 {WALL_TEXTURES.length} 种</span>
           </h2>
           {/*
             @why 分族而不是一次铺完：一百八十多种方块平铺下来要滚十几屏，面板一进来
@@ -290,21 +313,19 @@ function WallBody({ version }: { version: string }) {
             已选的材质看不见了，不给数字会让人以为选择丢了。
           */}
           <div className="family-row">
-            {TEXTURE_GROUPS.map((group) => {
-              const count = group.items.filter((item) => picked.includes(item.id)).length
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  className="family"
-                  aria-pressed={group.id === family}
-                  onClick={() => setFamily(group.id)}
-                >
-                  {group.zh}
-                  {count > 0 && <i className="family__dot">{count}</i>}
-                </button>
-              )
-            })}
+            {TEXTURE_GROUPS.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                className="family"
+                aria-pressed={group.id === family}
+                onClick={() => setFamily(group.id)}
+              >
+                {group.zh}
+                {/* 当前选中的方块在别的族里时，靠这个小点提醒，不然切过去像丢了选择 */}
+                {group.items.some((item) => item.id === texture) && <i className="family__dot" />}
+              </button>
+            ))}
           </div>
           <div className="chips chips--tight">
             {(TEXTURE_GROUPS.find((group) => group.id === family)?.items ?? []).map((item) => (
@@ -312,8 +333,8 @@ function WallBody({ version }: { version: string }) {
                 key={item.id}
                 type="button"
                 className="chip"
-                aria-pressed={picked.includes(item.id)}
-                onClick={() => toggleTexture(item.id)}
+                aria-pressed={item.id === texture}
+                onClick={() => pickTexture(item.id)}
               >
                 {item.zh}
               </button>
@@ -330,9 +351,6 @@ function WallBody({ version }: { version: string }) {
             </Switch>
             <Switch checked={tint !== null} onChange={(event) => toggleTint(event.target.checked)}>
               统一色调
-            </Switch>
-            <Switch checked={bond} onChange={(event) => setBond(event.target.checked)}>
-              错缝砌筑
             </Switch>
           </div>
 
@@ -422,7 +440,7 @@ function WallBody({ version }: { version: string }) {
             />
           </div>
           <p className="studio-hint">
-            {note || '配方里是尺寸、种子和方块清单；同样的配方铺出来是同一面墙。'}
+            {note || '配方里是尺寸、种子、方块和明暗；同样的配方铺出来是同一面墙。'}
           </p>
 
           <div className="studio-actions">
