@@ -124,6 +124,8 @@ export const TEXTURE_GROUPS: { id: string; zh: string; items: WallTexture[] }[] 
       { id: 'block/redstone_block', zh: '红石块' },
       { id: 'block/coal_block', zh: '煤炭块' },
       { id: 'block/raw_iron_block', zh: '粗铁块' },
+      { id: 'block/raw_gold_block', zh: '粗金块' },
+      { id: 'block/raw_copper_block', zh: '粗铜块' },
       { id: 'block/netherite_block', zh: '下界合金块' },
       { id: 'block/amethyst_block', zh: '紫水晶块' },
     ],
