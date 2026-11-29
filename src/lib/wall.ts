@@ -1,3 +1,5 @@
+import wallBlocks from '@/data/wall-blocks.json'
+
 /**
  * 背景墙：用方块纹理拼一张壁纸。
  *
@@ -33,248 +35,62 @@ export const SIZES = [1080, 1440, 2160, 2880]
  * @why 全部选"整格不透明"的方块。带镂空的（草、花、玻璃）铺满整面墙会露出
  *      底下的画布，出现一片片空洞，看起来像图没画完。
  */
-export const TEXTURE_GROUPS: { id: string; zh: string; items: { id: string; zh: string }[] }[] = [
-  {
-    id: 'stone',
-    zh: '石',
-    items: [
-      { id: 'block/stone', zh: '石头' },
-      { id: 'block/cobblestone', zh: '圆石' },
-      { id: 'block/mossy_cobblestone', zh: '苔石' },
-      { id: 'block/smooth_stone', zh: '平滑石头' },
-      { id: 'block/calcite', zh: '方解石' },
-      { id: 'block/tuff', zh: '凝灰岩' },
-      { id: 'block/polished_tuff', zh: '磨制凝灰岩' },
-      { id: 'block/chiseled_tuff', zh: '雕纹凝灰岩' },
-      { id: 'block/tuff_bricks', zh: '凝灰岩砖' },
-      { id: 'block/chiseled_tuff_bricks', zh: '雕纹凝灰岩砖' },
-      { id: 'block/dripstone_block', zh: '滴水石块' },
-      { id: 'block/andesite', zh: '安山岩' },
-      { id: 'block/polished_andesite', zh: '磨制安山岩' },
-      { id: 'block/granite', zh: '花岗岩' },
-      { id: 'block/polished_granite', zh: '磨制花岗岩' },
-      { id: 'block/diorite', zh: '闪长岩' },
-      { id: 'block/polished_diorite', zh: '磨制闪长岩' },
-      { id: 'block/deepslate', zh: '深板岩' },
-      { id: 'block/cobbled_deepslate', zh: '深板岩圆石' },
-      { id: 'block/polished_deepslate', zh: '磨制深板岩' },
-      { id: 'block/deepslate_tiles', zh: '深板岩瓦' },
-      { id: 'block/basalt_side', zh: '玄武岩' },
-      { id: 'block/polished_basalt_side', zh: '磨制玄武岩' },
-      { id: 'block/smooth_basalt', zh: '平滑玄武岩' },
-      { id: 'block/polished_blackstone', zh: '磨制黑石' },
-      { id: 'block/sulfur', zh: '硫磺' },
-      { id: 'block/polished_sulfur', zh: '磨制硫磺' },
-      { id: 'block/cinnabar', zh: '朱砂' },
-      { id: 'block/polished_cinnabar', zh: '磨制朱砂' },
-    ],
-  },
-  {
-    id: 'brick',
-    zh: '砖',
-    items: [
-      { id: 'block/stone_bricks', zh: '石砖' },
-      { id: 'block/mossy_stone_bricks', zh: '苔石砖' },
-      { id: 'block/cracked_stone_bricks', zh: '裂纹石砖' },
-      { id: 'block/chiseled_stone_bricks', zh: '雕纹石砖' },
-      { id: 'block/bricks', zh: '红砖块' },
-      { id: 'block/mud_bricks', zh: '泥砖' },
-      { id: 'block/resin_bricks', zh: '树脂砖' },
-      { id: 'block/chiseled_resin_bricks', zh: '雕纹树脂砖' },
-      { id: 'block/nether_bricks', zh: '下界砖块' },
-      { id: 'block/red_nether_bricks', zh: '红色下界砖' },
-      { id: 'block/cracked_nether_bricks', zh: '裂纹下界砖' },
-      { id: 'block/chiseled_nether_bricks', zh: '雕纹下界砖' },
-      { id: 'block/end_stone_bricks', zh: '末地石砖' },
-      { id: 'block/quartz_block_side', zh: '石英块' },
-      { id: 'block/chiseled_quartz_block', zh: '雕纹石英块' },
-      { id: 'block/quartz_bricks', zh: '石英砖' },
-      { id: 'block/sandstone', zh: '砂岩' },
-      { id: 'block/cut_sandstone', zh: '切制砂岩' },
-      { id: 'block/chiseled_sandstone', zh: '雕纹砂岩' },
-      { id: 'block/red_sandstone', zh: '红砂岩' },
-      { id: 'block/cut_red_sandstone', zh: '切制红砂岩' },
-      { id: 'block/chiseled_red_sandstone', zh: '雕纹红砂岩' },
-      { id: 'block/prismarine_bricks', zh: '海晶石砖' },
-      { id: 'block/prismarine', zh: '海晶石' },
-      { id: 'block/dark_prismarine', zh: '暗海晶石' },
-      { id: 'block/purpur_block', zh: '紫珀块' },
-      { id: 'block/polished_blackstone_bricks', zh: '磨制黑石砖' },
-      { id: 'block/cracked_polished_blackstone_bricks', zh: '裂纹黑石砖' },
-      { id: 'block/chiseled_polished_blackstone', zh: '雕纹黑石' },
-      { id: 'block/blackstone', zh: '黑石' },
-      { id: 'block/deepslate_bricks', zh: '深板岩砖' },
-      { id: 'block/cracked_deepslate_bricks', zh: '裂纹深板岩砖' },
-      { id: 'block/cracked_deepslate_tiles', zh: '裂纹深板岩瓦' },
-      { id: 'block/cut_copper', zh: '切制铜块' },
-      { id: 'block/chiseled_copper', zh: '雕纹铜块' },
-    ],
-  },
-  {
-    id: 'wood',
-    zh: '木',
-    items: [
-      { id: 'block/oak_planks', zh: '橡木木板' },
-      { id: 'block/spruce_planks', zh: '云杉木板' },
-      { id: 'block/birch_planks', zh: '白桦木板' },
-      { id: 'block/jungle_planks', zh: '丛林木板' },
-      { id: 'block/acacia_planks', zh: '金合欢木板' },
-      { id: 'block/dark_oak_planks', zh: '深色橡木' },
-      { id: 'block/mangrove_planks', zh: '红树木板' },
-      { id: 'block/cherry_planks', zh: '樱花木板' },
-      { id: 'block/bamboo_planks', zh: '竹板' },
-      { id: 'block/crimson_planks', zh: '绯红木板' },
-      { id: 'block/warped_planks', zh: '诡异木板' },
-      { id: 'block/oak_log', zh: '橡木原木' },
-      { id: 'block/spruce_log', zh: '云杉原木' },
-      { id: 'block/birch_log', zh: '白桦原木' },
-      { id: 'block/jungle_log', zh: '丛林原木' },
-      { id: 'block/acacia_log', zh: '金合欢原木' },
-      { id: 'block/dark_oak_log', zh: '深色橡木原木' },
-      { id: 'block/mangrove_log', zh: '红树原木' },
-      { id: 'block/cherry_log', zh: '樱花原木' },
-      { id: 'block/bamboo_block', zh: '竹块' },
-      { id: 'block/crimson_stem', zh: '绯红菌柄' },
-      { id: 'block/warped_stem', zh: '诡异菌柄' },
-    ],
-  },
-  {
-    id: 'metal',
-    zh: '金属',
-    items: [
-      { id: 'block/gold_block', zh: '金块' },
-      { id: 'block/iron_block', zh: '铁块' },
-      { id: 'block/copper_block', zh: '铜块' },
-      { id: 'block/exposed_copper', zh: '斑驳的铜' },
-      { id: 'block/weathered_copper', zh: '锈蚀的铜' },
-      { id: 'block/oxidized_copper', zh: '氧化的铜' },
-      { id: 'block/copper_bulb', zh: '铜灯' },
-      { id: 'block/diamond_block', zh: '钻石块' },
-      { id: 'block/emerald_block', zh: '绿宝石块' },
-      { id: 'block/lapis_block', zh: '青金石块' },
-      { id: 'block/redstone_block', zh: '红石块' },
-      { id: 'block/coal_block', zh: '煤炭块' },
-      { id: 'block/raw_iron_block', zh: '粗铁块' },
-      { id: 'block/raw_gold_block', zh: '粗金块' },
-      { id: 'block/raw_copper_block', zh: '粗铜块' },
-      { id: 'block/netherite_block', zh: '下界合金块' },
-      { id: 'block/amethyst_block', zh: '紫水晶块' },
-      { id: 'block/ancient_debris_side', zh: '远古残骸' },
-      { id: 'block/lodestone_side', zh: '磁石' },
-    ],
-  },
-  {
-    id: 'paint',
-    zh: '涂料',
-    items: [
-      { id: 'block/white_concrete', zh: '白混凝土' },
-      { id: 'block/light_gray_concrete', zh: '淡灰混凝土' },
-      { id: 'block/gray_concrete', zh: '灰混凝土' },
-      { id: 'block/black_concrete', zh: '黑混凝土' },
-      { id: 'block/red_concrete', zh: '红混凝土' },
-      { id: 'block/orange_concrete', zh: '橙混凝土' },
-      { id: 'block/yellow_concrete', zh: '黄混凝土' },
-      { id: 'block/lime_concrete', zh: '黄绿混凝土' },
-      { id: 'block/green_concrete', zh: '绿混凝土' },
-      { id: 'block/cyan_concrete', zh: '青混凝土' },
-      { id: 'block/light_blue_concrete', zh: '淡蓝混凝土' },
-      { id: 'block/blue_concrete', zh: '蓝混凝土' },
-      { id: 'block/purple_concrete', zh: '紫混凝土' },
-      { id: 'block/magenta_concrete', zh: '品红混凝土' },
-      { id: 'block/pink_concrete', zh: '粉红混凝土' },
-      { id: 'block/brown_concrete', zh: '棕混凝土' },
-      { id: 'block/terracotta', zh: '陶瓦' },
-      { id: 'block/white_terracotta', zh: '白陶瓦' },
-      { id: 'block/light_gray_terracotta', zh: '淡灰陶瓦' },
-      { id: 'block/gray_terracotta', zh: '灰陶瓦' },
-      { id: 'block/black_terracotta', zh: '黑陶瓦' },
-      { id: 'block/red_terracotta', zh: '红陶瓦' },
-      { id: 'block/orange_terracotta', zh: '橙陶瓦' },
-      { id: 'block/yellow_terracotta', zh: '黄陶瓦' },
-      { id: 'block/lime_terracotta', zh: '黄绿陶瓦' },
-      { id: 'block/green_terracotta', zh: '绿陶瓦' },
-      { id: 'block/cyan_terracotta', zh: '青陶瓦' },
-      { id: 'block/light_blue_terracotta', zh: '淡蓝陶瓦' },
-      { id: 'block/blue_terracotta', zh: '蓝陶瓦' },
-      { id: 'block/purple_terracotta', zh: '紫陶瓦' },
-      { id: 'block/magenta_terracotta', zh: '品红陶瓦' },
-      { id: 'block/pink_terracotta', zh: '粉红陶瓦' },
-      { id: 'block/brown_terracotta', zh: '棕陶瓦' },
-    ],
-  },
-  {
-    id: 'wool',
-    zh: '羊毛',
-    items: [
-      { id: 'block/white_wool', zh: '白羊毛' },
-      { id: 'block/light_gray_wool', zh: '淡灰羊毛' },
-      { id: 'block/gray_wool', zh: '灰羊毛' },
-      { id: 'block/black_wool', zh: '黑羊毛' },
-      { id: 'block/red_wool', zh: '红羊毛' },
-      { id: 'block/orange_wool', zh: '橙羊毛' },
-      { id: 'block/yellow_wool', zh: '黄羊毛' },
-      { id: 'block/lime_wool', zh: '黄绿羊毛' },
-      { id: 'block/green_wool', zh: '绿羊毛' },
-      { id: 'block/cyan_wool', zh: '青羊毛' },
-      { id: 'block/light_blue_wool', zh: '淡蓝羊毛' },
-      { id: 'block/blue_wool', zh: '蓝羊毛' },
-      { id: 'block/purple_wool', zh: '紫羊毛' },
-      { id: 'block/magenta_wool', zh: '品红羊毛' },
-      { id: 'block/pink_wool', zh: '粉红羊毛' },
-      { id: 'block/brown_wool', zh: '棕羊毛' },
-    ],
-  },
-  {
-    id: 'misc',
-    zh: '杂项',
-    items: [
-      { id: 'block/netherrack', zh: '下界岩' },
-      { id: 'block/nether_wart_block', zh: '下界疣块' },
-      { id: 'block/warped_wart_block', zh: '诡异疣块' },
-      { id: 'block/soul_sand', zh: '灵魂沙' },
-      { id: 'block/soul_soil', zh: '灵魂土' },
-      { id: 'block/gravel', zh: '沙砾' },
-      { id: 'block/clay', zh: '黏土' },
-      { id: 'block/mud', zh: '泥' },
-      { id: 'block/packed_mud', zh: '压实泥' },
-      { id: 'block/moss_block', zh: '苔藓块' },
-      { id: 'block/sculk', zh: '幽匿块' },
-      { id: 'block/hay_block_side', zh: '干草捆' },
-      { id: 'block/bone_block_side', zh: '骨块' },
-      { id: 'block/honeycomb_block', zh: '蜜脾块' },
-      { id: 'block/snow', zh: '雪' },
-      { id: 'block/packed_ice', zh: '浮冰' },
-      { id: 'block/blue_ice', zh: '蓝冰' },
-      { id: 'block/sea_lantern', zh: '海晶灯' },
-      { id: 'block/glowstone', zh: '荧石' },
-      { id: 'block/shroomlight', zh: '菌光体' },
-      { id: 'block/magma', zh: '岩浆块' },
-      { id: 'block/ochre_froglight_side', zh: '赭黄蛙明灯' },
-      { id: 'block/verdant_froglight_side', zh: '青翠蛙明灯' },
-      { id: 'block/pearlescent_froglight_side', zh: '珠光蛙明灯' },
-      { id: 'block/bookshelf', zh: '书架' },
-      { id: 'block/dried_kelp_side', zh: '干海带块' },
-      { id: 'block/melon_side', zh: '西瓜' },
-      { id: 'block/pumpkin_side', zh: '南瓜' },
-    ],
-  },
-]
+/**
+ * 可铺的方块清单。
+ *
+ * @constraint 由 `scripts/wall-blocks.mjs` 从客户端 jar 推出来，不要手改：
+ *      条件是「完整立方体 + 纹理完全不透明」——楼梯只有半格、台阶缺一半、
+ *      玻璃和树叶透光，铺上去是一面空洞。手写清单必然漏，而且每升一个版本
+ *      都要重新对一遍。
+ */
+export interface WallBlock {
+  /** 方块 id，只用来做中文名兜底和调试 */
+  id: string
+  zh: string
+  /** 所属族 */
+  g: string
+  /** 真正拿去铺的纹理 id */
+  tex: string
+}
+
+export const WALL_BLOCKS: WallBlock[] = wallBlocks.blocks
+
+export interface TextureGroup {
+  id: string
+  zh: string
+  items: { id: string; zh: string }[]
+}
+
+export const TEXTURE_GROUPS: TextureGroup[] = wallBlocks.groups.map((group) => ({
+  id: group.id,
+  zh: group.zh,
+  items: WALL_BLOCKS.filter((block) => block.g === group.id).map((block) => ({
+    id: block.tex,
+    zh: block.zh,
+  })),
+}))
 
 /**
  * 摊平的内置清单：预设按 id 取名字、默认值都从这里查。
  * @why 分组只影响界面怎么摆，运行时还是按 id 找纹理，所以保留这份平表。
  */
-export const WALL_TEXTURES: { id: string; zh: string }[] = TEXTURE_GROUPS.flatMap((group) => group.items)
+export const WALL_TEXTURES: { id: string; zh: string }[] = WALL_BLOCKS.map((block) => ({
+  id: block.tex,
+  zh: block.zh,
+}))
 
-/** 预设：一键换风格 */
+/** 纹理 id → 中文名，界面上「已选」那几条要用 */
+export const TEXTURE_NAMES = new Map(WALL_TEXTURES.map((item) => [item.id, item.zh]))
+
 /**
  * 预设：一键换风格。
  *
- * @constraint 一个预设只用**一种**方块。
- *      混两三种的结果是每格颜色都不一样：石头配木板是花布，雪块配云杉是棋盘。
- *      一面墙好看靠的是同一种材质铺满、靠缝和明暗出结构，不是靠配色。
- * @constraint 预设必须把自己的暗角、抖动一起带上。只换方块不换暗角的话，浅色
- *      预设会被默认 0.32 的暗角压成灰墙，「浅色」这个名字就成了假话。
+ * @constraint 混铺只混「同一种材质的变体」——裂纹版、苔化版、磨制版、原木版。
+ *      它们是同一套版式换了几块颜色，铺开是墙面的自然损耗；换成石头配木板这种
+ *      跨材质组合，每格图案都不一样，整面墙立刻变成拼布。
+ * @constraint 变体之间平均亮度差控制在 25 以内（括号里是 16×16 纹理的实测值）。
+ * @constraint 预设要连暗角、砖缝一起带。只换方块不换暗角，浅色预设会被默认
+ *      0.32 的暗角压成灰墙，「浅色」这个名字就成了假话。
  * @why 分「深色 / 浅色」两组：墙是当背景用的，先决定配亮字还是配深字，再挑材质。
  */
 export interface WallPreset {
@@ -283,7 +99,7 @@ export interface WallPreset {
   hint: string
   /** 深色墙配亮字，浅色墙配深字 */
   tone: 'dark' | 'light'
-  texture: string
+  textures: string[]
   /** 预设自带的微调。没写的沿用界面当前值 */
   options?: Partial<Pick<WallOptions, 'vignette' | 'jitter' | 'gap' | 'tint'>>
 }
@@ -293,83 +109,93 @@ export const WALL_PRESETS: WallPreset[] = [
   {
     id: 'ruins',
     zh: '废弃城堡',
-    hint: '苔石砖，暗灰带绿，配亮字很稳',
+    hint: '圆石铺满，灰调粗石墙',
     tone: 'dark',
-    texture: 'block/mossy_stone_bricks',
+    // 单一材质：圆石本身颗粒就够碎，再混一层平纹石头，墙立刻变噪点
+    textures: ['block/cobblestone'],
     options: { vignette: 0.28, jitter: 0, gap: 2, tint: null },
+  },
+  {
+    id: 'brickworks',
+    zh: '石砖工坊',
+    hint: '石砖的裂纹与苔化版，纹路对得齐',
+    tone: 'dark',
+    // L 117~123：同一套石砖版式，只换了裂纹和苔
+    textures: ['block/stone_bricks', 'block/mossy_stone_bricks', 'block/cracked_stone_bricks'],
+    options: { vignette: 0.3, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'nether',
     zh: '下界要塞',
-    hint: '下界砖，暗红一面墙',
+    hint: '下界砖 + 裂纹版，暗红一面墙',
     tone: 'dark',
-    texture: 'block/nether_bricks',
-    options: { vignette: 0.26, jitter: 0, gap: 2, tint: null },
+    // L 27~29
+    textures: ['block/nether_bricks', 'block/cracked_nether_bricks'],
+    options: { vignette: 0.32, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'deep',
     zh: '深井',
-    hint: '深板岩瓦，几乎全黑但看得出砖缝',
+    hint: '深板岩瓦 + 裂纹版，近黑',
     tone: 'dark',
-    texture: 'block/deepslate_tiles',
+    // L 53~55
+    textures: ['block/deepslate_tiles', 'block/cracked_deepslate_tiles'],
     options: { vignette: 0.34, jitter: 0, gap: 2, tint: null },
-  },
-  {
-    id: 'darkwood',
-    zh: '暗木屋',
-    hint: '深色橡木，暖黑棕',
-    tone: 'dark',
-    texture: 'block/dark_oak_planks',
-    options: { vignette: 0.26, jitter: 0, gap: 2, tint: null },
   },
 
   /* ---------------------------------------------------------------- 浅色 */
   {
     id: 'wood',
     zh: '木屋',
-    hint: '橡木木板，最常用的暖木色',
+    hint: '橡木木板铺满，最常用的暖木色',
     tone: 'light',
-    texture: 'block/oak_planks',
+    // 单一材质。木板换个树种就是换一套配色：橡木偏黄、丛林偏橙，
+    // 混起来在 16px 的格子里就是一块块补丁
+    textures: ['block/oak_planks'],
     options: { vignette: 0.12, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'birch',
     zh: '白桦小屋',
-    hint: '白桦木板，米白偏暖',
+    hint: '白桦木板铺满，米白偏暖',
     tone: 'light',
-    texture: 'block/birch_planks',
+    textures: ['block/birch_planks'],
     options: { vignette: 0.14, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'sakura',
     zh: '樱花庭院',
-    hint: '樱花木板，淡粉木色',
+    hint: '樱花木板铺满，淡粉',
     tone: 'light',
-    texture: 'block/cherry_planks',
+    // 单一材质：樱花木的粉一旦混进别的色就显脏，铺满反而最干净
+    textures: ['block/cherry_planks'],
     options: { vignette: 0.14, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'coast',
     zh: '白沙海岸',
-    hint: '砂岩，暖白带横纹',
+    hint: '砂岩的三种切法，暖白',
     tone: 'light',
-    texture: 'block/cut_sandstone',
+    // L 202~205
+    textures: ['block/sandstone', 'block/cut_sandstone', 'block/chiseled_sandstone'],
     options: { vignette: 0.12, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'cream',
     zh: '奶油石屋',
-    hint: '方解石，接近纯白',
+    hint: '方解石 + 石英，接近纯白',
     tone: 'light',
-    texture: 'block/calcite',
+    // L 224~231
+    textures: ['block/calcite', 'block/quartz_block_side'],
     options: { vignette: 0.1, jitter: 0, gap: 2, tint: null },
   },
   {
     id: 'snow',
     zh: '雪原',
-    hint: '雪块，最亮的一档',
+    hint: '雪块铺满，最亮的一档',
     tone: 'light',
-    texture: 'block/snow',
+    // 单一材质：雪块几乎没有纹理起伏，混别的立刻显脏
+    textures: ['block/snow'],
     options: { vignette: 0.08, jitter: 0, gap: 2, tint: null },
   },
 ]
@@ -380,8 +206,8 @@ export interface WallOptions {
   height: number
   /** 每格边长（像素）。越小格子越密 */
   cell: number
-  /** 铺墙用的方块，只用一种 */
-  texture: string
+  /** 参与铺贴的方块纹理，可以多选；每格随机从中挑一个 */
+  textures: string[]
   /**
    * 随机 90° 旋转。
    * @constraint 默认关。木板这类有方向的纹理转 90° 就变成竖纹，一格横一格竖，
@@ -514,12 +340,18 @@ export async function renderWall(
   const ctx = canvas.getContext('2d')
   if (!ctx) return { cols: 0, rows: 0, used: 0 }
 
-  const id = options.texture || 'block/stone'
-  const url = textureSrc(id)
-  const image = await loadImage(url)
-  if (!image) return { cols: 0, rows: 0, used: 0 }
+  const ids = options.textures.length > 0 ? options.textures : ['block/stone']
+  const loaded = await Promise.all(
+    ids.map(async (id) => {
+      const url = textureSrc(id)
+      const image = await loadImage(url)
+      return image ? { url, image } : null
+    }),
+  )
+  const pools = loaded.filter((item): item is { url: string; image: HTMLImageElement } => item !== null)
+  if (pools.length === 0) return { cols: 0, rows: 0, used: 0 }
 
-  const stack = variantsOf(url, image)
+  const stacks = pools.map((item) => variantsOf(item.url, item.image))
   const cols = Math.ceil(width / cell)
   const rows = Math.ceil(height / cell)
   const rand = random(options.seed || 1)
@@ -537,6 +369,7 @@ export async function renderWall(
       const levelIndex = options.jitter > 0
         ? Math.max(0, Math.min(LEVELS.length - 1, 2 + Math.round((rand() - 0.5) * 2 * spread)))
         : 2
+      const stack = stacks[Math.floor(rand() * stacks.length)]!
       const level = stack[levelIndex]!
       const x = col * cell
       const y = row * cell
@@ -567,7 +400,7 @@ export async function renderWall(
      * @constraint 透明度跟着方块亮度走：亮底用 0.1 左右的细线，暗底才压到 0.34。
      *      固定 0.32 的话，雪块和方解石会被切成稿纸。
      */
-    const luma = meanLuma(url, image)
+    const luma = pools.reduce((sum, item) => sum + meanLuma(item.url, item.image), 0) / pools.length
     const alpha = Math.min(0.34, Math.max(0.06, 0.06 + (0.3 * (255 - luma)) / 255))
     ctx.strokeStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`
     ctx.lineWidth = options.gap
@@ -609,7 +442,7 @@ export async function renderWall(
     ctx.fillRect(0, 0, width, height)
   }
 
-  return { cols, rows, used: 1 }
+  return { cols, rows, used: pools.length }
 }
 
 /** 按长边和比例算实际像素尺寸 */
@@ -638,8 +471,8 @@ export interface WallRecipe {
   createdAt: string
   name: string
   size: { width: number; height: number }
-  /** 用到的方块，纯给人看；渲染只认 options.texture */
-  texture: string
+  /** 用到的方块，纯给人看；渲染只认 options.textures */
+  textures: string[]
   options: WallOptions
 }
 
@@ -651,7 +484,7 @@ export function toRecipe(options: WallOptions, name = ''): WallRecipe {
     createdAt: new Date().toISOString(),
     name: name.trim(),
     size: { width: options.width, height: options.height },
-    texture: options.texture,
+    textures: options.textures,
     options,
   }
 }
@@ -702,15 +535,15 @@ export function parseRecipe(text: string): ParsedRecipe | null {
 
   const source = (record.options && typeof record.options === 'object' ? record.options : record) as Record<string, unknown>
   /**
-   * @why 兼容两种写法：新版只存一个 `texture`，旧配方是 `textures` 数组。
-   *      旧配方取第一个——混铺那一版存下来的墙没法原样复现了，但至少读得回来。
+   * @why 兼容两种写法：现在是 `textures` 数组，中间那版只存单个 `texture`。
+   *      单值当成长度为 1 的数组读回来，老文件不至于打不开。
    */
-  const single = typeof source.texture === 'string' ? source.texture : ''
-  const legacy = Array.isArray(source.textures)
+  const list = Array.isArray(source.textures)
     ? source.textures.filter((item): item is string => typeof item === 'string')
     : []
-  const texture = single || legacy[0] || ''
-  if (!texture) return null
+  const single = typeof source.texture === 'string' ? source.texture : ''
+  const textures = list.length > 0 ? list : single ? [single] : []
+  if (textures.length === 0) return null
 
   return {
     name: typeof record.name === 'string' ? record.name : '',
@@ -718,7 +551,7 @@ export function parseRecipe(text: string): ParsedRecipe | null {
       width: Math.round(pick(source, 'width', 1440, 16, 8192)),
       height: Math.round(pick(source, 'height', 810, 16, 8192)),
       cell: Math.round(pick(source, 'cell', 48, 4, 48)),
-      texture,
+      textures,
       rotate: source.rotate === true,
       mirror: source.mirror === true,
       jitter: pick(source, 'jitter', 0.12, 0, 0.3),

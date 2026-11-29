@@ -278,3 +278,248 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+/* ------------------------------------------------------------ 已选方块 */
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/*
+ * @constraint 每一条都带缩略图 + 能点掉：混铺时最常做的动作是「去掉那一个」，
+ *      只显示名字的话还得回弹窗里翻。
+ */
+.picked__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
+}
+
+.picked__item:hover {
+  border-color: var(--danger-border, var(--accent-border));
+  color: var(--danger, var(--accent));
+}
+
+.picked__item img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  image-rendering: pixelated;
+}
+
+.picked__item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picked__more {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ------------------------------------------------------------ 选择器 */
+
+.modal--picker {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(940px, 100%);
+  height: min(760px, 100%);
+}
+
+.picker {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.picker__head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 12px;
+}
+
+.picker__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.picker__title span {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.picker__tabs {
+  display: flex;
+  gap: 5px;
+  padding: 0 20px 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.picker__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.picker__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.picker__tab i {
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-style: normal;
+}
+
+.picker__tab:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.picker__tab[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.picker__tab[aria-pressed='true'] i {
+  color: var(--accent);
+}
+
+/*
+ * @constraint 网格用 auto-fill 而不是固定列数：方块名长度差得多，
+ *      固定列数在窄屏上会把「磨制深板岩」这类长名字压成省略号。
+ */
+.picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  align-content: start;
+  gap: 6px;
+  padding: 12px 20px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 6px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.block img {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  image-rendering: pixelated;
+}
+
+.block span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.block.is-on {
+  border-color: var(--accent-border);
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.picker__empty {
+  grid-column: 1 / -1;
+  margin: 24px 0;
+  color: var(--text-subtle);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.picker__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.picker__foot span {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.picker__foot span b {
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.picker__foot span i {
+  color: var(--text-subtle);
+  font-style: normal;
+}
+
+@media (max-width: 720px) {
+  .modal--picker {
+    height: 100%;
+  }
+
+  .picker__grid {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    padding: 10px 14px 14px;
+  }
+
+  .picker__head,
+  .picker__tabs,
+  .picker__foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}

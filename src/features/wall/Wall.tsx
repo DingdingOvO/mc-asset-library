@@ -13,9 +13,9 @@ import { LoadingState, Page, PageHeader, Switch } from '@/ui'
 import {
   RATIOS,
   SIZES,
-  TEXTURE_GROUPS,
   WALL_PRESETS,
-  WALL_TEXTURES,
+  TEXTURE_NAMES,
+  WALL_BLOCKS,
   parseRecipe,
   recipeFileName,
   recipeText,
@@ -25,13 +25,8 @@ import {
 } from '@/lib/wall'
 import { textureSrc } from '@/lib/mc'
 import { useLibrary } from '@/lib/useLibrary'
+import { BlockPicker } from './BlockPicker'
 import './wall.css'
-
-/** 某个方块属于哪一族。方块是全库唯一的，找不到就退回第一族 */
-function familyOf(id: string): string {
-  const hit = TEXTURE_GROUPS.find((group) => group.items.some((item) => item.id === id))
-  return hit?.id ?? TEXTURE_GROUPS[0]!.id
-}
 
 /** 预览宽度上限。再宽就只是白烧 CPU，导出的还是全尺寸 */
 const PREVIEW_WIDTH = 1280
@@ -53,14 +48,9 @@ function WallBody({ version }: { version: string }) {
   const [ratioId, setRatioId] = useState(RATIOS[0]!.id)
   const [longEdge, setLongEdge] = useState(SIZES[1]!)
   const [cell, setCell] = useState(48)
-  /** 铺墙的方块：只用一种。混铺会让每格颜色都不一样，整面墙变花 */
-  const [texture, setTexture] = useState(preset.texture)
-  /**
-   * 当前看的材质族。182 种全铺出来要滚十几屏，一次只显示一族。
-   * @why 初值取「当前方块所在的那一族」而不是第一族：默认预设是苔石砖，
-   *      停在「石」族时下面一个选中的都没有，看着像没选中任何方块。
-   */
-  const [family, setFamily] = useState(() => familyOf(preset.texture))
+  /** 参与铺贴的方块，可多选；每格随机挑一个 */
+  const [picked, setPicked] = useState<string[]>(preset.textures)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [rotate, setRotate] = useState(false)
   const [mirror, setMirror] = useState(false)
   const [jitter, setJitter] = useState(preset.options?.jitter ?? 0)
@@ -84,7 +74,7 @@ function WallBody({ version }: { version: string }) {
       width: Math.max(16, Math.round(width * scale)),
       height: Math.max(16, Math.round(height * scale)),
       cell: Math.max(2, Math.round(cell * scale)),
-      texture,
+      textures: picked,
       rotate,
       mirror,
       jitter,
@@ -93,7 +83,7 @@ function WallBody({ version }: { version: string }) {
       gap,
       seed,
     }),
-    [width, height, cell, texture, rotate, mirror, jitter, tint, vignette, gap, seed],
+    [width, height, cell, picked, rotate, mirror, jitter, tint, vignette, gap, seed],
   )
 
   /**
@@ -132,12 +122,20 @@ function WallBody({ version }: { version: string }) {
   }, [optionsOf, version, width, height])
 
   /**
-   * 换方块。
-   * @why 单选而不是多选：多选是把两三种材质混着铺，格子挨着就因为明暗不同而跳，
-   *      一面墙看下来像补丁。想要层次靠暗角和缝，不靠堆材质。
+   * 加 / 减一种方块。
+   * @constraint 至少留一种：全清等于一面空白墙，画布直接变棋盘底。
    */
-  const pickTexture = (id: string): void => {
-    setTexture(id)
+  const toggleBlock = (id: string): void => {
+    setPicked((list) => {
+      if (list.includes(id)) return list.length === 1 ? list : list.filter((item) => item !== id)
+      return [...list, id]
+    })
+    setPresetId(null)
+  }
+
+  /** 清空到只剩第一种，保证墙上还有东西 */
+  const clearBlocks = (): void => {
+    setPicked((list) => list.slice(0, 1))
     setPresetId(null)
   }
 
@@ -149,8 +147,7 @@ function WallBody({ version }: { version: string }) {
   const applyPreset = (id: string): void => {
     const next = WALL_PRESETS.find((item) => item.id === id)
     if (!next) return
-    setTexture(next.texture)
-    setFamily(familyOf(next.texture))
+    setPicked(next.textures)
     setTint(next.options?.tint ?? null)
     if (next.options?.vignette !== undefined) setVignette(next.options.vignette)
     if (next.options?.jitter !== undefined) setJitter(next.options.jitter)
@@ -204,8 +201,7 @@ function WallBody({ version }: { version: string }) {
     setRatioId(ratioHit.id)
     setLongEdge(longEdgeHit)
     setCell(next.cell)
-    setTexture(next.texture)
-    setFamily(familyOf(next.texture))
+    setPicked(next.textures)
     setRotate(next.rotate)
     setMirror(next.mirror)
     setJitter(next.jitter)
@@ -213,7 +209,7 @@ function WallBody({ version }: { version: string }) {
     setVignette(next.vignette)
     setGap(next.gap)
     setSeed(next.seed)
-    setNote(`已读入${parsed.name ? `「${parsed.name}」` : '配方'}：${next.width} × ${next.height}，方块 ${next.texture.replace('block/', '')}。`)
+    setNote(`已读入${parsed.name ? `「${parsed.name}」` : '配方'}：${next.width} × ${next.height}，${next.textures.length} 种方块。`)
   }
 
   return (
@@ -316,42 +312,31 @@ function WallBody({ version }: { version: string }) {
           ))}
 
           <h2 className="studio-group">
-            方块 <span className="studio-group__note">一次只用一种 · 共 {WALL_TEXTURES.length} 种</span>
+            方块 <span className="studio-group__note">可多选 · 共 {WALL_BLOCKS.length} 种完整方块</span>
           </h2>
           {/*
-            @why 分族而不是一次铺完：一百八十多种方块平铺下来要滚十几屏，面板一进来
-            就被材质淹没。分族之后每屏十几二十个，仍然比按 id 猜名字好挑。
-            @constraint 族按钮上要带「这一族已经选了几个」——切到别的族时，
-            已选的材质看不见了，不给数字会让人以为选择丢了。
+            @why 方块清单收进弹窗（二级菜单），面板上只留已选的几个：353 个方块
+            平铺在侧栏里要把面板顶到几屏长，画布就再也看不见了。
+            @constraint 已选的方块必须显示缩略图 + 名字 + 能点掉：混铺时最常做的
+            动作就是「去掉那一个」，如果只能回弹窗里找，一次调整要点七八下。
           */}
-          <div className="family-row">
-            {TEXTURE_GROUPS.map((group) => (
+          <div className="picked">
+            {picked.map((id) => (
               <button
-                key={group.id}
+                key={id}
                 type="button"
-                className="family"
-                aria-pressed={group.id === family}
-                onClick={() => setFamily(group.id)}
+                className="picked__item"
+                onClick={() => toggleBlock(id)}
+                title={`去掉「${TEXTURE_NAMES.get(id) ?? id}」`}
               >
-                {group.zh}
-                {/* 当前选中的方块在别的族里时，靠这个小点提醒，不然切过去像丢了选择 */}
-                {group.items.some((item) => item.id === texture) && <i className="family__dot" />}
+                <img src={textureSrc(version, id)} alt="" />
+                <span>{TEXTURE_NAMES.get(id) ?? id}</span>
               </button>
             ))}
           </div>
-          <div className="chips chips--tight">
-            {(TEXTURE_GROUPS.find((group) => group.id === family)?.items ?? []).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="chip"
-                aria-pressed={item.id === texture}
-                onClick={() => pickTexture(item.id)}
-              >
-                {item.zh}
-              </button>
-            ))}
-          </div>
+          <button type="button" className="btn btn--ghost picked__more" onClick={() => setPickerOpen(true)}>
+            选择方块…（已选 {picked.length}）
+          </button>
 
           <h2 className="studio-group">质感</h2>
           <div className="wall__switches">
@@ -468,6 +453,15 @@ function WallBody({ version }: { version: string }) {
             同一套参数下「换一片墙」只是换随机种子，尺寸和密度不变，方便对比。
           </p>
         </aside>
+
+        <BlockPicker
+          open={pickerOpen}
+          onClose={() => setPickerOpen(false)}
+          version={version}
+          picked={picked}
+          onToggle={toggleBlock}
+          onClear={clearBlocks}
+        />
 
         <div className="wall__stage">
           <canvas ref={canvasRef} className="wall__canvas" />
