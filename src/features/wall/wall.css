@@ -1,39 +1,27 @@
 /*
- * 背景墙页：左边参数（折叠组）、右边画布。
- *
- * @why 布局锁视口高度、面板自己滚：这一页参数有三十多个，跟着页面一起滚的话
- *      调完下面的「留白」再想改上面的「砖型」得来回滚半天，画布也会被滚出屏幕。
- *      锁住之后画布始终在右边，参数在左边滚，改一下就能看到一下。
+ * 背景墙页：左边参数、右边画布。面板沿用工作室那套控件样式，
+ * 这里只补本页特有的比例选择器、预设按钮和画布舞台。
  */
-
-.wall-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  height: calc(100dvh - var(--topbar-h));
-  min-height: 0;
-  padding: var(--space-5) var(--content-pad) var(--space-4);
-}
-
-.wall-page .page-head {
-  margin-bottom: 0;
-}
-
-.wall-page .page-lead {
-  max-width: 88ch;
-}
 
 .wall {
   display: grid;
-  flex: 1;
-  grid-template-columns: 336px minmax(0, 1fr);
+  grid-template-columns: 320px minmax(0, 1fr);
   gap: var(--space-4);
-  min-height: 0;
+  align-items: start;
 }
 
-/* 面板沿用 .studio-panel 的滚动与内边距，这里只补宽度相关的细节 */
 .wall__panel {
-  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.wall__panel > * {
+  flex: 0 0 auto;
 }
 
 .wall__stage {
@@ -41,23 +29,11 @@
   flex-direction: column;
   gap: var(--space-2);
   align-items: center;
-  justify-content: center;
-  min-height: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background:
     repeating-conic-gradient(from 0deg, var(--surface-muted) 0deg 90deg, var(--surface) 90deg 180deg) 0 0 / 24px 24px;
-}
-
-/*
- * @why canvas 必须包一层再给 max-height：直接放在带文字的 flex column 里，
- *      `max-height: 100%` 算的是整列高度，会把底下的说明文字挤出去。
- */
-.wall__frame {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 0;
 }
 
 /*
@@ -66,16 +42,14 @@
  */
 .wall__canvas {
   display: block;
+  /* @constraint 用 auto + 双 max：宽版铺满，竖版按高度收，不然 9:16 会顶出一屏 */
+  width: auto;
+  height: auto;
   max-width: 100%;
-  max-height: 100%;
+  max-height: 74vh;
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-  cursor: grab;
-  touch-action: none;
-}
-
-.wall__canvas:active {
-  cursor: grabbing;
+  image-rendering: pixelated;
 }
 
 .wall__meta {
@@ -83,114 +57,7 @@
   color: var(--text-subtle);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
-  text-align: center;
 }
-
-.wall__warn {
-  color: var(--accent);
-}
-
-.wall__retry {
-  margin-left: 6px;
-  padding: 0 6px;
-  border: 1px solid currentcolor;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.wall__retry:hover {
-  background: var(--accent-muted);
-}
-
-.wall__toast {
-  margin: 0;
-  padding: 4px 12px;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-pill);
-  background: var(--accent-muted);
-  color: var(--accent);
-  font-size: var(--text-xs);
-}
-
-/* ------------------------------------------------ 折叠组 */
-
-.fold {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.fold + .fold {
-  margin-top: 0;
-}
-
-.fold__head {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  user-select: none;
-}
-
-.fold__head::-webkit-details-marker {
-  display: none;
-}
-
-.fold__head:hover {
-  color: var(--accent);
-}
-
-.fold__title {
-  flex: 0 0 auto;
-}
-
-.fold__note {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-subtle);
-  font-size: var(--text-xs);
-  font-weight: 400;
-  text-align: right;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 小三角：用边框画，省一个图标 */
-.fold__caret {
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid currentcolor;
-  border-bottom: 1.5px solid currentcolor;
-  rotate: 45deg;
-  translate: 0 -2px;
-  opacity: 0.7;
-  transition: rotate 140ms ease, translate 140ms ease;
-}
-
-.fold[open] > .fold__head .fold__caret {
-  rotate: -135deg;
-  translate: 0 2px;
-}
-
-.fold__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: 0 10px 12px;
-}
-
-/* ------------------------------------------------ 比例与纹理 */
 
 /* 比例选择：方块示意 + 名字 */
 .ratio-grid {
@@ -255,128 +122,15 @@
 
 .preset:hover {
   border-color: var(--accent-border);
-  background: var(--accent-muted);
   color: var(--text);
+  background: var(--accent-muted);
 }
 
-/* 纹理族有 6 个，三列两行正好 */
-/* @constraint 材质 chip 必须换行：全局 .chips 是"单行横向滚动"（素材页一行放几十个
-   缩略图时好使），但材质有十四五个，横着滑既看不见总数也不知道还有多少，手机上
-   还会把最后一个 chip 切一半，看着像样式坏了 */
-.wall__panel .chips {
-  flex-wrap: wrap;
-  overflow-x: visible;
-}
-
+/* 纹理多选：用小一号的 chip，一行能排下四五个 */
 .chips--tight .chip {
   padding: 3px 9px;
   font-size: var(--text-xs);
 }
-
-/* 全库搜索的结果：chip 里带一张 16×16 缩略图，认图比认名字快 */
-.chip--tex {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 5px;
-}
-
-.chip--tex img {
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-  image-rendering: pixelated;
-}
-
-/* 上传入口 */
-.upload {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
-}
-
-.upload:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-
-.upload input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-/* 权重表：缩略图 / 名字 / 滑块 / 数值 / 删 */
-.wlist {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.wrow {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 62px) minmax(0, 1fr) 18px 14px;
-  gap: 6px;
-  align-items: center;
-}
-
-.wrow__thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 3px;
-  image-rendering: pixelated;
-  object-fit: cover;
-}
-
-.wrow__thumb--none {
-  border: 1px dashed var(--border-strong);
-}
-
-.wrow__name {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wrow__slider {
-  width: 100%;
-  accent-color: var(--accent);
-}
-
-.wrow__val {
-  color: var(--text);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.wrow__del {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-subtle);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.wrow__del:hover {
-  color: var(--accent);
-}
-
-/* ------------------------------------------------ 控件 */
 
 .wall__switches {
   display: flex;
@@ -394,114 +148,7 @@
   cursor: pointer;
 }
 
-/* 数字框比滑块窄：它只是用来精确定位的。种子是 10 位数，留够 84px 才不截断 */
-.wall__num {
-  flex: 0 0 84px;
-  width: 84px;
-  text-align: right;
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-/* @constraint 去掉原生上下箭头：它要吃掉 16px，十位数的种子会被截成"20260"，
-   看着像输入框坏了。要微调用键盘上下键一样能调。 */
-.wall__num::-webkit-outer-spin-button,
-.wall__num::-webkit-inner-spin-button {
-  margin: 0;
-  appearance: none;
-}
-
-.wall__export {
-  width: 100%;
-}
-
-.wall__import {
-  min-height: 84px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-/* 本地存档：一行一个名字，点名字套用、点叉删掉 */
-.saved {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.saved__row {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.saved__name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding: 4px 9px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-  color: var(--text-muted);
-  font-family: inherit;
-  font-size: var(--text-xs);
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.saved__name:hover {
-  border-color: var(--accent-border);
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-
-.saved__del {
-  flex: 0 0 auto;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--text-subtle);
-  font-size: 13px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.saved__del:hover {
-  color: var(--accent);
-}
-
-/* 遮罩有 7 档，用网格排：两行四列，比 flex 换行整齐 */
-.segmented--wrap {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-
-/*
- * 材质族页签：4 列两行。
- * @constraint 必须写在 --wrap 之后（特异性相同，靠顺序取胜）。
- * @why 固定 4 列而不是 6 列：族从 6 个长到 7 个，六列会剩下一个孤零零地
- *      独占第二行，看着像漏了一个；四列正好 4+3，两行都填满。
- */
-.segmented--family {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.segmented--wrap .segmented__item {
-  padding-inline: 2px;
-  font-size: var(--text-xs);
-}
-
 @media (max-width: 1000px) {
-  .wall-page {
-    /* @constraint 手机上不锁视口高度：面板很长，锁住之后只能在巴掌大的框里滚 */
-    height: auto;
-    padding: var(--space-3);
-  }
-
   .wall {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -509,10 +156,73 @@
   /* @constraint 手机上先把图放前面：参数面板很长，滚半天才看到成果 */
   .wall__stage {
     order: -1;
-    min-height: 220px;
   }
 
-  .wall__canvas {
-    max-height: 48vh;
+  .ratio-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+}
+
+/*
+ * 材质族：四列网格。
+ * @why 固定四列而不是让它自由换行：七族按内容长短排会排成 5+2 这种碎行，
+ *      四列正好 4+3，两行都填满，扫读时靠位置就能记住哪一族在哪。
+ */
+.family-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.family {
+  position: relative;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.family:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.family[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  background: var(--accent-muted);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* 这一族已经选了几个：切到别的族后已选材质看不见了，靠这个数字提醒 */
+.family__dot {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  line-height: 14px;
+  text-align: center;
+}
+
+/*
+ * 材质 chip 必须换行。
+ * @constraint 不能沿用 .chips 的横向滚动：那边的滚动条是隐藏的（scrollbar-width: none），
+ *      一族二十多个材质，后面的直接看不见，用户会以为这族就这么几种。
+ */
+.wall__panel .chips {
+  flex-wrap: wrap;
+  overflow: visible;
 }
