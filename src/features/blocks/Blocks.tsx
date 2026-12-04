@@ -164,6 +164,7 @@ function BlockBrowser({ version }: { version: string }) {
         padBottom={padBottom}
         minWidth={132}
         label="方块列表"
+        resetKey={`${query}|${showHidden}`}
       >
         {visible.map((block) => {
           const subject = subjects.get(block.id)

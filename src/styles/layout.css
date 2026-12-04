@@ -51,6 +51,7 @@
 }
 
 .topbar__nav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -68,24 +69,59 @@
   display: none;
 }
 
+/*
+ * 当前页指示器：一块在导航里滑动的药丸。
+ * @why 位置由 AppShell 量出当前链接的 offsetLeft / offsetWidth 写进变量；
+ *      只在 pathname 变化时更新，data-instant 让首次定位不播过渡。
+ * @constraint 它必须是 nav 的第一个子元素且绝对定位：不占 flex 位置，
+ *      否则导航项会整体错位。
+ */
+.topbar__pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 28px;
+  margin-top: -14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  opacity: 0;
+  translate: 0 0;
+  width: 0;
+  transition:
+    translate 0.45s var(--ease-out),
+    width 0.45s var(--ease-out),
+    opacity var(--dur) ease;
+  transition-timing-function: var(--ease-spring-soft), var(--ease-spring-soft), ease;
+  pointer-events: none;
+}
+
+.topbar__pill[data-instant] {
+  transition: none;
+}
+
 .topbar__link {
+  position: relative;
   flex: 0 0 auto;
   padding: 5px 10px;
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: var(--text-base);
   transition:
-    background var(--dur-fast) ease,
-    color var(--dur-fast) ease;
+    color var(--dur-fast) ease,
+    scale 0.35s var(--ease-out);
+  transition-timing-function: ease, var(--ease-spring-soft);
 }
 
-.topbar__link:hover {
-  background: var(--surface-muted);
+.topbar__link:hover:not(.active) {
+  background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
   color: var(--text);
 }
 
+.topbar__link:active {
+  scale: 0.94;
+}
+
 .topbar__link.active {
-  background: var(--surface-muted);
   color: var(--text);
   font-weight: 500;
 }

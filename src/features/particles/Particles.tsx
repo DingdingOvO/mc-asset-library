@@ -80,7 +80,14 @@ function ParticleBrowser({ version }: { version: string }) {
         <EmptyState title={`没找到「${query}」这个粒子`} hint="粒子名就是注册 id，试试 flame、smoke、crit。" />
       )}
 
-      <AssetGrid gridRef={gridRef} padTop={padTop} padBottom={padBottom} minWidth={132} label="粒子列表">
+      <AssetGrid
+        gridRef={gridRef}
+        padTop={padTop}
+        padBottom={padBottom}
+        minWidth={132}
+        label="粒子列表"
+        resetKey={query}
+      >
         {visible.map((item) => (
           <AssetTile
             key={item.id}

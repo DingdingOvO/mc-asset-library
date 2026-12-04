@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -29,6 +30,55 @@ export function AppShell() {
   const { pathname } = useLocation()
 
   /**
+   * 导航里那块跟着当前页走的「药丸」。
+   *
+   * @why 它是绝对定位在 nav 里的一个独立元素，而不是给 .active 加背景：
+   *      背景只能在一处瞬变，独立元素才能用 translate/width 从旧位置滑到新位置。
+   *      首次渲染（direct: true）不播动画，否则刷新后药丸会从最左边飞过来。
+   *
+   * @constraint 用 offsetLeft 而不是 getBoundingClientRect：nav 在窄屏上可横向
+   *      滚动，药丸是 nav 的子元素、跟着内容一起滚，所以需要的是相对内容的坐标。
+   * @constraint 字体 swap 会让链接宽度在首帧后变化，fonts.ready 后必须再量一次。
+   */
+  const navRef = useRef<HTMLElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const firstMeasure = useRef(true)
+
+  const measurePill = useCallback(() => {
+    const nav = navRef.current
+    const pill = pillRef.current
+    const active = nav?.querySelector<HTMLElement>('.topbar__link.active')
+    if (!nav || !pill) return
+    if (!active) {
+      pill.style.opacity = '0'
+      return
+    }
+    pill.style.opacity = '1'
+    pill.style.translate = `${active.offsetLeft}px 0`
+    pill.style.width = `${active.offsetWidth}px`
+  }, [])
+
+  useLayoutEffect(() => {
+    measurePill()
+    firstMeasure.current = false
+  }, [pathname, measurePill])
+
+  useEffect(() => {
+    measurePill()
+    const nav = navRef.current
+    if (!nav) return
+    // 窄屏上手动横滚导航时不该重新量（坐标相对内容没变），但字体就绪要量
+    document.fonts?.ready.then(measurePill)
+    window.addEventListener('resize', measurePill)
+    const observer = new ResizeObserver(measurePill)
+    observer.observe(nav)
+    return () => {
+      window.removeEventListener('resize', measurePill)
+      observer.disconnect()
+    }
+  }, [measurePill])
+
+  /**
    * 工作台页面占满视口，不显示页脚。
    * @why 这些页面的外壳高度是 `100dvh - 顶栏`，页脚再占 60px 就会多出一条滚动条，
    *      画布也会被顶矮一截——`/wall` 漏在名单外时就是这样：整页多滚 59px，
@@ -46,7 +96,13 @@ export function AppShell() {
           MC 素材库
         </Link>
 
-        <nav className="topbar__nav" aria-label="主导航">
+        <nav ref={navRef} className="topbar__nav" aria-label="主导航">
+          <span
+            ref={pillRef}
+            className="topbar__pill"
+            data-instant={firstMeasure.current || undefined}
+            aria-hidden="true"
+          />
           {NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className="topbar__link">
               {item.label}

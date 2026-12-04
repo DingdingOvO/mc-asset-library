@@ -349,7 +349,14 @@ function EntityBrowser({ version }: { version: string }) {
         />
       )}
 
-      <AssetGrid gridRef={gridRef} padTop={padTop} padBottom={padBottom} minWidth={132} label="生物列表">
+      <AssetGrid
+        gridRef={gridRef}
+        padTop={padTop}
+        padBottom={padBottom}
+        minWidth={132}
+        label="生物列表"
+        resetKey={query}
+      >
         {visible.map((entry) => {
           const hit = prepared.get(entry.id) ?? shaped.get(entry.id)
           const subject = defaultSubjects.get(entry.id)

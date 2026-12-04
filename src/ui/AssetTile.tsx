@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEventHandler, ReactNode } from 'react'
+import { useCallback, type CSSProperties, type MouseEventHandler, type ReactNode } from 'react'
 
 interface AssetTileProps {
   name: string
@@ -45,8 +45,19 @@ export function AssetTile({
    */
   const redundant = typeof meta === 'string' && meta.trim().toLowerCase() === name.trim().toLowerCase()
 
+  /**
+   * 把自己在网格里的序号写进 --i，入场动画按它交错延迟（见 motion.css）。
+   * @why 只在挂载时算一次：序号只对首屏入场有意义，滚动中新挂载的卡片
+   *      不在交错窗口里，算了也用不上。
+   */
+  const setIndex = useCallback((node: HTMLButtonElement | null) => {
+    if (!node?.parentElement) return
+    node.style.setProperty('--i', String(Math.max(0, Array.prototype.indexOf.call(node.parentElement.children, node))))
+  }, [])
+
   return (
     <button
+      ref={setIndex}
       type="button"
       className="tile"
       aria-pressed={pressed}

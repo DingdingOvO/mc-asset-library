@@ -93,6 +93,7 @@ src/
 | 详情 | `<Dialog>` + `.modal__view` / `.modal__side` | 自己写遮罩、Esc、滚动锁 |
 | 查询参数 | `useQueryParam()` | 每页复制一份 `updateQuery` |
 | 空 / 加载 / 出错 | `<EmptyState>` / `<LoadingState>` / `<ErrorState>` | 一行灰字 |
+| 入场交错 / 弹簧反馈 | `<AssetGrid resetKey>`（列表）+ `motion.css` 里的 `.page-head` / `.btn` / `.tile` 等既有规则 | 给卡片单独写 `animation`，或对滚动中新挂载的卡片播入场 |
 
 ### 这次重构修掉的问题
 
@@ -412,12 +413,29 @@ extrude.ts   颜色全部写进顶点色，CPU 预览、GPU 导出、GLB 文件�
 
 ### 动效参考了什么
 
-界面的动画不是随手加的 `transition: all .2s`，两个参照物：
+界面动效集中在 `src/styles/motion.css` 一层，分三类，都要遵守一条底线：**只动 `transform` / `opacity` / `clip-path`**。
+列表页同时有几十张卡片，`width` / `top` 一进 transition 就是每帧重排。
 
-- **EaseGUI 那类 GUI 缓动 mod**：元素出现/切换时先冲过目标再回弹。CSS 里用 `linear()` 写多段回弹（`--spring`），因为 `cubic-bezier` 表达不了过冲。只用在短位移和小尺寸缩放上——大面积元素 over-scroll 到 1.05 会晃眼
-- **钠（Sodium）那类渲染 mod**：先解决「整数倍缩放」。非整数倍会让浏览器用双线性插值补半像素，1px 边框糊成 2px 灰线。所以预览倍率是**算出来的整数**（`floor(min(可用宽/界面宽, 可用高/界面高))`），不是按界面种类写死，CSS 的 `max-width` 只作兜底
+| 类别 | 用在哪 | 曲线 |
+|---|---|---|
+| 入场（交错） | 页头按「面包屑 → 标题 → 说明」依次出现；首页六个入口、九宫格、素材片段各按 40–45ms 一张；列表卡片按序号 28ms 一张、封顶 16 张 | `--ease-out`（不过冲） |
+| 反馈（弹簧） | 按钮按下缩小、松手回弹；卡片悬停抬起 + 缩略图放大；chip / 页签选中弹一下；开关滑块过冲；弹窗入场带一点过冲 | `--ease-spring`（过冲约 12%）/ `--ease-spring-soft`（约 5%） |
+| 主题切换 | 从主题按钮位置圆形扩散揭幕（View Transitions API），不支持时退回直接切换 | `--ease-out` |
 
-`prefers-reduced-motion: reduce` 下全部关掉。
+弹簧曲线用 CSS `linear()` 写：阻尼振子 `1 − e^(−kt)·cos(ωt)` 采 11 个点。参照的是 **EaseGUI 那类 GUI 缓动 mod**——元素出现/切换时先冲过目标再回弹；
+`cubic-bezier` 表达不了过冲。它只用在短位移和小尺寸缩放上，大面积元素过冲到 1.05 会晃眼。
+使用处要先写一条带 `--ease-out` 的 `transition` 兜底，再用 `transition-timing-function` 覆盖——
+不支持 `linear()` 的浏览器会把整条声明丢掉。
+
+两条约束：
+
+- **列表交错只在 `.asset-grid.is-entering` 期间生效。** `AssetGrid` 在网格第一次出现卡片 100ms 后加上这个类、1.2 秒后摘掉；
+  虚拟滚动每滚一行都挂载新卡片，要是每张都播入场，往下滚时整屏都在闪。`resetKey`（搜索词 / 分类）变化时会重新开一次窗口，
+  等 100ms 是为了让连续敲字只在停下来那一次重播。
+- **入场动画只用 `backwards` 填充。** `both` 会在动画结束后把 identity transform 留在元素上，
+  sticky 工具栏和里面的 fixed 浮层的包含块都会被改掉。
+
+`prefers-reduced-motion: reduce` 下全部关掉：时长归零的同时**延迟也归零**，否则 `backwards` 填充的元素会按延迟顺序逐个瞬现。
 
 ### 放大之后为什么还是锐的
 

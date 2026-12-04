@@ -179,7 +179,14 @@ function ItemBrowser({ version, group }: { version: string; group: string }) {
         />
       )}
 
-      <AssetGrid gridRef={gridRef} padTop={padTop} padBottom={padBottom} minWidth={132} label="物品列表">
+      <AssetGrid
+        gridRef={gridRef}
+        padTop={padTop}
+        padBottom={padBottom}
+        minWidth={132}
+        label="物品列表"
+        resetKey={`${group}|${query}`}
+      >
         {visible.map((item) => {
           const subject = subjects.get(item.id)
           return (

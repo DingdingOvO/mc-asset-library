@@ -142,7 +142,13 @@ function RegistryBrowser({ version, registryId }: { version: string; registryId:
       {filtered.length === 0 && <EmptyState title={`没有匹配「${query}」的条目`} />}
 
       {hasIcons ? (
-        <AssetGrid gridRef={gridRef} padTop={padTop} padBottom={padBottom} minWidth={132}>
+        <AssetGrid
+          gridRef={gridRef}
+          padTop={padTop}
+          padBottom={padBottom}
+          minWidth={132}
+          resetKey={`${registryId}|${query}`}
+        >
           {visible.map((entry) => (
             <AssetTile
               key={entry.id}

@@ -114,7 +114,14 @@ function TextureBrowser({ version, group }: { version: string; group: string }) 
         />
       )}
 
-      <AssetGrid gridRef={gridRef} padTop={padTop} padBottom={padBottom} minWidth={132} label="纹理列表">
+      <AssetGrid
+        gridRef={gridRef}
+        padTop={padTop}
+        padBottom={padBottom}
+        minWidth={132}
+        label="纹理列表"
+        resetKey={`${group}|${query}`}
+      >
         {visible.map((texture) => (
           <AssetTile
             key={texture.p}

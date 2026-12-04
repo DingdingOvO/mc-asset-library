@@ -80,8 +80,45 @@
   /* 动效 */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /*
+   * 弹簧曲线。linear() 里采的是阻尼振子 1 − e^(−kt)·cos(ωt)：
+   * spring 过冲约 12%，用在「点一下要弹回来」的地方（开关、选中、弹窗入场）；
+   * spring-soft 过冲约 5%，用在悬停抬起这类不该太跳的地方。
+   * @constraint 使用处必须先写一条带 --ease-out 的 transition 兜底，再用
+   *      transition-timing-function 单独覆盖：不支持 linear() 的浏览器会整条丢弃。
+   */
+  --ease-spring: linear(
+    0,
+    0.617 10%,
+    1.009 20%,
+    1.122 30%,
+    1.09 40%,
+    1.032 50%,
+    0.998 60%,
+    0.988 70%,
+    0.992 80%,
+    0.997 90%,
+    1
+  );
+  --ease-spring-soft: linear(
+    0,
+    0.629 10%,
+    1.006 20%,
+    1.053 30%,
+    1.009 40%,
+    0.984 50%,
+    0.992 60%,
+    1.002 70%,
+    0.999 80%,
+    0.998 90%,
+    1
+  );
   --dur-fast: 0.12s;
   --dur: 0.2s;
+  --dur-spring: 0.5s;
+  /* 交错入场：第 n 个元素延迟 n × step，封顶见 motion.css */
+  --stagger-step: 28ms;
+  --stagger-cap: 16;
 
   /* 层级 */
   --z-sticky: 10;
