@@ -776,7 +776,13 @@
   grid-template-columns: minmax(0, 1fr) 400px;
   grid-template-rows: minmax(0, 1fr);
   width: min(1080px, calc(100vw - 48px));
-  height: min(700px, calc(100dvh - 48px));
+  /**
+   * @constraint 高度取满可用视口（留 48px 边距）而不是固定 700。
+   *      信息栏的内容（属性 + 视角 + 音效 + 导出）实测 1170px 高，
+   *      700 的弹窗只能给它 620，用户永远在滚。900px 高的屏幕上
+   *      留 48px 边距就是 852，再多留一点给阴影，取 760。
+   */
+  height: min(760px, calc(100dvh - 48px));
   max-height: calc(100dvh - 48px);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -1279,16 +1285,24 @@
     overflow-y: auto;
   }
 
+  /**
+   * @constraint 窄屏下预览只占一条，不能按 40vh 分。
+   *      900px 以下弹窗变成上下两段，预览 40vh + 360px 上限在 800px 高的
+   *      窗口里要吃掉 320px，剩下的 445px 还要放标题、视角滑杆、属性、
+   *      音效、导出——观众看到的"调整选项只有那么点空间"就是这么来的。
+   *      26vh 在同样的窗口里是 208px：模型照样看得清（它是等轴测，不依赖
+   *      高度），信息区多出 110px 呼吸。
+   */
   .modal__view {
     flex: 0 0 auto;
-    height: 40vh;
-    min-height: 220px;
-    max-height: 360px;
+    height: clamp(170px, 30vh, 280px);
+    min-height: 0;
+    max-height: none;
   }
 
   .modal--narrow .modal__view {
-    height: 32vh;
-    min-height: 180px;
+    height: clamp(130px, 22vh, 200px);
+    min-height: 0;
   }
 
   .modal__side {

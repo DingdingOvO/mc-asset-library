@@ -11,6 +11,7 @@
  */
 import type { Box, DisplayTransform, Face3D, FrameBounds } from '../scene'
 import { drawScene, emptyCameraBox, frameAroundPivot, measureFaces, pixelScale, prepareFaces } from '../scene'
+import { flatSource, paintFlat, prepareFlat } from '../flatIcon'
 import {
   asSeparateGltf,
   boundsOf,
@@ -161,8 +162,19 @@ function planFrames(subject: ModelSubject): Plan | null {
 
 function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, plan: Plan | null): void {
   const stretch = stretchOf(subject)
+  const faces = subject.facesAt(t * stretch)
+  /**
+   * @constraint 平面物品导出同一张 2D 图标，和详情页共用 `paintFlat`。
+   *      走 3D 会导出一张"俯 10° 的薄板"：正方形被压成 16:15，边缘多出
+   *      一条深色侧边——用户按"所见即所得"调好机位，导出的图和屏幕上
+   *      不是一回事。清屏与背景由 capture 层统一负责，这里只管画图标。
+   */
+  if (subject.flat) {
+    const url = flatSource(faces, subject.version)
+    if (url && paintFlat(ctx, url, subject.size, subject.size, subject.zoom)) return
+  }
   drawScene(ctx, {
-    faces: subject.facesAt(t * stretch),
+    faces,
     size: subject.size,
     rotX: subject.rotX,
     rotY: spinAt(subject, t),
@@ -286,9 +298,17 @@ export async function exportSolid(subject: ModelSubject): Promise<Blob | null> {
   return new Blob([buildStl(groups, subject.id) as unknown as BlobPart], { type: 'model/stl' })
 }
 
+/** 平面物品的贴图必须在第一帧之前解码完，否则整段视频/静帧都是空白 */
+async function warmFlat(subject: ModelSubject): Promise<void> {
+  if (!subject.flat) return
+  const url = flatSource(subject.facesAt(0), subject.version)
+  if (url) await prepareFlat(url)
+}
+
 export async function exportAnimation(subject: ModelSubject, format: CaptureFormat): Promise<Blob | null> {
   // @constraint 导出可能发生在预览之前（直接点导出），纹理没解码就会整段视频是灰模
   await prepareFaces(subject.version, subject.facesAt(0))
+  await warmFlat(subject)
   const options = captureOptions(subject, planFrames(subject))
   if (format === 'mp4') return captureMp4(options)
   if (format === 'webp') return captureWebp(options)
@@ -299,6 +319,7 @@ export async function exportAnimation(subject: ModelSubject, format: CaptureForm
 
 export async function exportStill(subject: ModelSubject): Promise<Blob | null> {
   await prepareFaces(subject.version, subject.facesAt(0))
+  await warmFlat(subject)
   return capturePng(captureOptions(subject, planFrames(subject)), 0.6)
 }
 

@@ -256,6 +256,46 @@
   border-top: 1px solid var(--border);
 }
 
+/*
+ * 可折叠的导出面板。
+ *
+ * @why 三组导出选项（3D 文件 / 图片 / 视频）加起来 570px，比属性表和音效
+ *      加起来还高，而每次只可能用到其中一组。默认收起，summary 上写清内容。
+ * @constraint 展开时内层 `.dl` 必须去掉自己的上边框：summary 已经带一条，
+ *      两条相隔 10px 的分隔线看起来像是渲染错位。
+ */
+.dl-fold {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.dl-fold > summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.dl-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dl-fold > summary::after {
+  content: '展开';
+  color: var(--text-subtle);
+  font-size: 11px;
+}
+
+.dl-fold[open] > summary::after {
+  content: '收起';
+}
+
+.dl-fold[open] .dl {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .dl__group {
   display: flex;
   flex-direction: column;
@@ -369,12 +409,26 @@
 
 /* ---------- 详情页视角控制 ---------- */
 
+/*
+ * 视角控件。
+ *
+ * @constraint 必须在滚动区外、且不可收缩。
+ *      它原先和信息栏的其余内容一起放在 `.modal__body` 里，而那块内容实测
+ *      1170px 高、可视只有 620px：俯仰/水平/缩放这三个真正调构图的滑杆
+ *      每次都被滚到屏幕外，用户以为"调整选项只有那么点空间"。
+ *      移到 body 之上后它常驻可见，body 只管属性、音效、导出。
+ * @constraint 左右内边距要对齐 body 的 20px：留在 0 会让滑杆顶到弹窗边缘，
+ *      和下面缩进 20px 的键值表错位。
+ */
 .viewctl {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 0 4px;
+  gap: 6px;
+  padding: 10px var(--space-5) 12px;
   border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 /*
@@ -383,6 +437,14 @@
  * @why 用 details 而不是自己写展开状态：键盘可达、无 JS、打印与查找都正常。
  *      只需要把默认的三角标记换成一行"展开/收起"字样，和右侧栏的排版语言一致。
  */
+/* 平面物品的说明行：替代三个点了没反应的质感滑杆 */
+.viewctl__note {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .viewctl__more {
   display: flex;
   flex-direction: column;

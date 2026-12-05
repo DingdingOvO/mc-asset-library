@@ -6,6 +6,7 @@ import { entityFaces } from '@/lib/entityRig'
 import { blockAnimOf, blockFaces, type TextureAnim } from '@/lib/faceBuild'
 import { subscribeTicks } from '@/lib/animClock'
 import { textureSrc } from '@/lib/mc'
+import { flatSource, paintFlat, prepareFlat } from '@/lib/flatIcon'
 import { modelPipeline } from '@/render'
 import {
   DEFAULT_ROTATION,
@@ -701,6 +702,23 @@ export function ModelView({
           return
         }
       }
+      /**
+       * 平面物品：直接铺贴图，不碰 3D 管线。
+       *
+       * @why 原版对 `builtin/generated` 的 GUI 渲染就是一次 `blit`，没有投影、
+       *      没有光照、没有深度。走等轴测会把它压成 16:15 的长方形，侧面那
+       *      1 像素的厚度被画成一条深色描边，深度测试还让正反两面互相咬边。
+       * @constraint 边长取 16 的整数倍：贴图是 16×16 的像素网格，任意尺寸
+       *      最近邻放大后某些列会宽一像素，物品栏里的等宽像素会变得疏密不均。
+       */
+      if (isFlat) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.clearRect(0, 0, outW, outH)
+        if (flatUrl) paintFlat(ctx, flatUrl, outW, outH, live?.zoom ?? 1)
+        trailFresh.current = false
+        return
+      }
+
       let faces: Face3D[]
       if (subject.kind === 'entity') {
         /**
@@ -761,11 +779,13 @@ export function ModelView({
         outline: live?.outline ?? 0,
         resetTrail: trailFresh.current,
         /**
-         * @constraint 平面物品不画地面阴影：它是"物品栏里的一张图标"，
-         *      脚下没有地面。画一条投影等于给贴纸加了底座，还会在下方
-         *      压出一道灰带（低分辨率时尤其明显）。
+         * @constraint 只有实体画地面阴影。
+         *      方块在 GUI 里没有"地面"可站：原版物品栏的方块就是悬空的等轴测
+         *      投影，没有底座。给方块加一团椭圆投影会把它压成"摆在桌子上"的
+         *      摆件，而且投影随缩放一起变大，低分辨率时会糊成一片灰。
+         *      实体不同——它们本来就有 shadowRadius，去掉会像浮在空中。
          */
-        shadow: subject.kind === 'entity' ? 1 : isFlat ? 0 : 0.55,
+        shadow: subject.kind === 'entity' ? 1 : 0,
         pivot,
         frame,
         gpuKey,
@@ -853,6 +873,16 @@ export function ModelView({
           if (idleFor.current > 0.12) {
             lowRes.current = false
             setMotionScale(1)
+            /**
+             * @constraint 同时把自适应超采样复位。
+             *      `quality.ss` 一旦因为某次拖动偏慢降到 1 就不再回升，于是
+             *      "拖过一下"之后整张图永久变成硬锯齿——静止时每帧的重绘
+             *      成本并不高，没有理由继续用最差的采样率。
+             *      复位后若真的还是慢，自适应会在 20 帧后重新降下来。
+             */
+            quality.current.ss = 1.5
+            quality.current.avg = 0
+            quality.current.frames = 0
           }
         }
       }
@@ -875,8 +905,15 @@ export function ModelView({
     let stopTicks: (() => void) | null = null
     let observer: IntersectionObserver | null = null
 
+    /**
+     * @constraint 平面物品走 2D 路径，但同样要等解码：`drawImage` 拿到未解码的
+     *      图会在主线程同步解码，越大的贴图越像卡了一帧。把它并进同一个 Promise，
+     *      保证第一帧就能画出正确的图标而不是一张空白。
+     */
+    const flatUrl = isFlat && facesOf ? flatSource(facesOf(0), version) : null
+    const warm = flatUrl ? prepareFlat(flatUrl) : Promise.resolve()
     // 纹理是逐像素采样的，必须先解码完成，否则第一帧全是占位灰
-    void Promise.all(urls.map((url) => loadTexel(url))).then(() => {
+    void Promise.all([...urls.map((url) => loadTexel(url)), warm]).then(() => {
       if (!alive) return
       /**
        * @constraint 详情页跑自己的循环（要跟随拖动与惯性），列表卡片只跑贴图动画。

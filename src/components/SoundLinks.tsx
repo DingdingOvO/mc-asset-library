@@ -8,7 +8,7 @@ interface SoundLinksProps {
   version: string
   kind: 'block' | 'item' | 'entity'
   id: string
-  /** 折叠时先显示几条 */
+  /** 折叠时先显示几条。4 条正好填满信息栏剩余高度，再多就要滚动 */
   limit?: number
 }
 
@@ -21,7 +21,7 @@ interface SoundLinksProps {
  * @constraint 展开必须在原地：之前这里是个跳去 /sounds 的链接，用户点「查看全部」
  *      会直接离开详情页，回来还得重新找刚才那个方块。全部条目就在这里滚。
  */
-export function SoundLinks({ version, kind, id, limit = 6 }: SoundLinksProps) {
+export function SoundLinks({ version, kind, id, limit = 4 }: SoundLinksProps) {
   const { data, loading } = useAsync(`sounds:${version}`, () => loadSounds(version))
   const [playing, setPlaying] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
