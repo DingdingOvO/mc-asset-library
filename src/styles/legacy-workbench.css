@@ -13,128 +13,6 @@
 
 /* ---------- 详情弹窗 ---------- */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  /* @constraint 必须高于 .topbar（sticky, z-index 10）并且留足余量：
-     顶栏有 backdrop-filter，会把自己抬成层叠上下文，弹窗顶部几十像素
-     会被它压住——标题正好在那一段里 */
-  z-index: 400;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgb(10 12 16 / 48%);
-  backdrop-filter: blur(3px);
-  animation: modal-fade 0.2s ease;
-}
-
-.modal {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  width: min(760px, 100%);
-  max-height: 100%;
-  /* @constraint 行高必须能收缩：右栏内容（视角 + 3D + 视频）比视口高时，
-     grid 默认按内容定尺寸，弹窗会被撑到视口外，标题和导出按钮双双被裁掉 */
-  grid-template-rows: minmax(0, 1fr);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 28%);
-  overflow: hidden;
-  animation: modal-rise 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.modal__close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.modal__close:hover {
-  background: var(--surface-muted);
-  color: var(--text);
-}
-
-.modal__view {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 380px;
-  padding: 24px;
-  background-color: var(--surface-muted);
-  background-image: conic-gradient(
-    var(--checker) 25%,
-    transparent 0 50%,
-    var(--checker) 0 75%,
-    transparent 0
-  );
-  background-size: 28px 28px;
-  overflow: hidden;
-}
-
-.modal__flat {
-  width: 180px;
-  height: 180px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 4px 12px rgb(0 0 0 / 20%));
-}
-
-/**
- * @why 画布铺满整块棋盘格后，说明文字是叠在模型上的。放大看细节时模型
- *      全是深色木板/石头，灰字直接读不出来，所以垫一层半透明底。
- */
-.modal__hint {
-  position: absolute;
-  left: 12px;
-  bottom: 10px;
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface) 74%, transparent);
-  color: var(--text-muted);
-  font-size: 11.5px;
-  pointer-events: none;
-  backdrop-filter: blur(4px);
-}
-
-.modal__side {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  /* 只让 body 滚，head 固定：否则往下翻的时候名称会被滚走 */
-  min-height: 0;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.modal__head {
-  padding: 16px 16px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px 18px;
-  /* 下载区加了分辨率/帧率之后会超出视口，侧栏自己滚，不要撑破弹窗 */
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 
 .detail__name {
   font-size: 15px;
@@ -321,47 +199,6 @@
 /* ==================== 下载与视角控制 ==================== */
 
 /* ---------- 详情页下载区 ---------- */
-
-.modal--block {
-  grid-template-columns: minmax(0, 1fr) 328px;
-}
-
-.kv-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.modal__speeds {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  display: flex;
-  gap: 4px;
-}
-
-/* 预览底部左侧：说明这块内容在动什么，有动作才给速度开关 */
-.modal__ctl {
-  position: absolute;
-  left: 12px;
-  bottom: 32px;
-  /* 画布铺满整块后是绝对定位，控件必须抬到它上面 */
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 66%, transparent);
-  backdrop-filter: blur(6px);
-}
-
-.modal__kind {
-  font-size: 11px;
-  color: var(--text-muted);
-  padding-right: 2px;
-  font-variant-numeric: tabular-nums;
-}
 
 .chip--ghost {
   height: 24px;
@@ -727,17 +564,6 @@
   50% {
     opacity: 1;
   }
-}
-
-/**
- * @why 说明文字固定压在模型区左下角，遇到岩浆、水这种铺满画面的方块就是一串
- *      灰字浮在橙红像素上，几乎读不出来。给一层浅底，同时不影响棋盘格可见度。
- */
-.modal__kind,
-.modal__hint {
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
 }
 
 /* ============================================================

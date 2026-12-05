@@ -265,35 +265,42 @@ export function ModelModal({
             />
           )}
 
+          {/*
+            @constraint 控件与提示必须留在正常流里，不能绝对定位压在画布上。
+            画布铺满整块区域后，浮层会随模型大小变化飘位置：手机上它们叠成
+            两行盖住模型底部，桌面端压在深色方块上读不出来。放进底栏后
+            高度由内容决定，画布自动让出这一条。
+          */}
           {!empty && (
-            <div className="modal__ctl">
-              {animated ? (
-                <>
-                  <span className="modal__kind">{motion.label}</span>
-                  {motion.stops.length > 1 &&
-                    motion.stops.map((item) => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        className="chip chip--ghost"
-                        aria-pressed={speed === item.value}
-                        onClick={() => setSpeed(item.value)}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                </>
-              ) : blockAnimated ? (
-                <span className="modal__kind">
-                  贴图动画 · {blockAnim!.steps} 步 · {blockAnim!.frametime} tick/帧
-                </span>
-              ) : (
-                <span className="modal__kind">静态模型 · 转台预览</span>
-              )}
+            <div className="modal__footer">
+              <div className="modal__ctl">
+                {animated ? (
+                  <>
+                    <span className="modal__kind">{motion.label}</span>
+                    {motion.stops.length > 1 &&
+                      motion.stops.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          className="chip chip--ghost"
+                          aria-pressed={speed === item.value}
+                          onClick={() => setSpeed(item.value)}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                  </>
+                ) : blockAnimated ? (
+                  <span className="modal__kind">
+                    贴图动画 · {blockAnim!.steps} 步 · {blockAnim!.frametime} tick/帧
+                  </span>
+                ) : (
+                  <span className="modal__kind">静态模型 · 转台预览</span>
+                )}
+              </div>
+              <span className="modal__hint">拖动旋转 · 滚轮缩放 · 双击复位</span>
             </div>
           )}
-
-          {!empty && <span className="modal__hint">拖动旋转 · 滚轮缩放 · 双击复位</span>}
         </div>
 
         <div className="modal__side">

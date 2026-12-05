@@ -753,12 +753,24 @@
   }
 }
 
+/*
+ * @constraint 必须显式声明 `grid-template-rows: minmax(0, 1fr)`，不能只写 columns。
+ *      只写 columns 时两个子项自动落到两行，而外层又被 max-height 限死总高；
+ *      两行 auto 争空间的结果是预览那行被压成 0，再靠 min-height 溢出，
+ *      整块盖在信息栏上 —— 手机上表现为标题、键值表、前三个滑杆直接消失，
+ *      页面上只剩「光照 / 模糊 / 描边」。
+ *
+ * @constraint 高度用定值而不是 max-height：右侧是滚动容器，容器没有确定高度时
+ *      `flex: 1` 与 `min-height: 0` 算不出可滚区间，内容会顶破弹窗底部。
+ */
 .modal {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
-  width: min(1080px, 100%);
-  max-height: min(760px, calc(100dvh - 48px));
+  grid-template-rows: minmax(0, 1fr);
+  width: min(1120px, calc(100vw - 48px));
+  height: min(720px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background: var(--surface);
@@ -802,11 +814,15 @@
 .modal__view {
   position: relative;
   display: grid;
+  /* 第一行是舞台（画布/贴图），第二行是底栏。子元素顺序必须与之一致 */
   grid-template-rows: minmax(0, 1fr) auto;
   /* @constraint 必须 stretch：旧规则给了 place-items:center，舞台会被收缩到
       图片本身那么大，棋盘格只剩中间一小块，四周露出灰底，看着像图片没加载满。 */
   place-items: stretch;
   min-height: 0;
+  /* @constraint 清掉遗留层的 24px：画布要贴到布局边缘，四周留白由内层自己给，
+      否则模型弹窗的棋盘格与贴图弹窗的对不上 */
+  padding: 0;
   background: var(--surface-muted);
   background-image: none;
   overflow: hidden;
@@ -848,6 +864,14 @@
   image-rendering: pixelated;
 }
 
+/*
+ * 预览底栏：动作档位、模型类型、操作提示都在这里。
+ *
+ * @constraint 这三者必须是正常流里的 flex 子项。
+ *      遗留层把它们写成了 `position: absolute; bottom: 32px` 压在画布左下角，
+ *      画布铺满后它们在手机上会叠成两行浮层、和模型底部糊在一起，
+ *      桌面端也会随着模型大小变化飘到奇怪的位置。
+ */
 .modal__footer {
   display: flex;
   flex-wrap: wrap;
@@ -858,7 +882,23 @@
   background: var(--surface);
 }
 
+.modal__ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.modal__kind {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .modal__hint {
+  margin-left: auto;
   color: var(--text-subtle);
   font-size: var(--text-xs);
 }
@@ -866,13 +906,20 @@
 .modal__side {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
+  /* @constraint 必须裁切：body 靠 flex:1 + overflow-y 自滚，
+      容器不裁切时内容会先顶破圆角再溢出弹窗 */
+  overflow: hidden;
   border-left: 1px solid var(--border);
   background: var(--surface);
 }
 
+/* @constraint 头部不许被压缩：body 内容多时 flex 会先压最软的那块，
+      标题被压成一条线，用户不知道自己在看什么 */
 .modal__head {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 2px;
   padding: var(--space-5) var(--space-5) var(--space-3);
@@ -901,6 +948,9 @@
   min-height: 0;
   padding: var(--space-5);
   overflow-y: auto;
+  /* @constraint 滚到底不能带着背景一起滚：弹窗下面的列表页本来可以滚，
+      不拦住的话滑杆拖到底继续滑会把整页拖走，松手后弹窗位置看着像错位 */
+  overscroll-behavior: contain;
 }
 
 /*
@@ -1172,24 +1222,51 @@
   opacity: 1;
 }
 
+/*
+ * 移动端：单列，预览定高，信息栏吃剩余高度并在内部滚。
+ *
+ * @constraint 不能用「两行 grid + 外层 overflow-y: auto」。
+ *      外层滚动会把两行当一整块，预览跟着滚走，标题和滑杆永远在屏幕外；
+ *      而受限高度下 grid 行还会互相挤压（见 .modal 上方注释）。
+ *      正确结构是：外层不滚，只有右侧 body 滚，标题始终固定可见。
+ */
 @media (max-width: 900px) {
   .modal {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow: hidden;
+  }
+
+  /* 贴图详情内容短，让它整体滚即可，不必拆两段滚动 */
+  .modal--narrow {
+    height: auto;
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
   }
 
-  .modal--narrow {
-    grid-template-columns: 1fr;
+  .modal__view {
+    flex: 0 0 auto;
+    height: 40vh;
+    min-height: 220px;
+    max-height: 360px;
+  }
+
+  .modal--narrow .modal__view {
+    height: 32vh;
+    min-height: 180px;
   }
 
   .modal__side {
+    flex: 1 1 auto;
+    min-height: 0;
     border-top: 1px solid var(--border);
     border-left: 0;
   }
 
-  .modal__view {
-    min-height: 44vh;
+  .modal__footer {
+    padding: var(--space-2) var(--space-3);
   }
 }
 
