@@ -96,6 +96,7 @@ function ParticleBrowser({ version }: { version: string }) {
             pressed={selected === item.id}
             hint={tipAttrs(item.id, undefined, item.c ?? '未注册到具体类').title}
             onClick={() => setSelected(item.id)}
+            thumbClassName="tile__thumb--dark"
           >
             <ParticleThumb version={version} def={item} size={88} />
           </AssetTile>

@@ -555,9 +555,33 @@
   overflow: hidden;
 }
 
+/*
+ * 深色缩略区：给「本身就是白的」素材用。
+ *
+ * @why cloud / ash / dust / crit / flash 这些粒子贴图接近纯白，铺在浅灰缩略区上
+ *      和背景同色，列表里整排是空白格——看起来像渲染失败，实际是看不见。
+ *      README 早就写了「深色底上看得最清」，但那只落在弹窗舞台上，
+ *      列表卡片仍走通用浅色底。
+ * @constraint 只在缩略区上换色，不动卡片、文字与边框：整卡变深色后
+ *      名称与 meta 的对比度反而崩，而且和物品/方块页不再是同一套视觉。
+ */
+.tile__thumb--dark {
+  background-color: #1a1c20;
+  background-image:
+    linear-gradient(45deg, rgb(255 255 255 / 5%) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(255 255 255 / 5%) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(255 255 255 / 5%) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(255 255 255 / 5%) 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
 /* 透明贴图需要棋盘格才看得出边界 */
-.tile__thumb--checker {
-  background-color: var(--surface);
+.tile__thumb--checker {  background-color: var(--surface);
   background-image:
     linear-gradient(45deg, var(--surface-muted) 25%, transparent 25%),
     linear-gradient(-45deg, var(--surface-muted) 25%, transparent 25%),

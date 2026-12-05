@@ -10,7 +10,7 @@
  *      逐帧渲染保证每一帧的动画时间戳精确等于 i / fps。
  */
 import type { Box, DisplayTransform, Face3D, FrameBounds } from '../scene'
-import { drawScene, emptyCameraBox, frameAroundPivot, measureFaces, pixelScale } from '../scene'
+import { drawScene, emptyCameraBox, frameAroundPivot, measureFaces, pixelScale, prepareFaces } from '../scene'
 import {
   asSeparateGltf,
   boundsOf,
@@ -276,6 +276,8 @@ export async function exportSolid(subject: ModelSubject): Promise<Blob | null> {
 }
 
 export async function exportAnimation(subject: ModelSubject, format: CaptureFormat): Promise<Blob | null> {
+  // @constraint 导出可能发生在预览之前（直接点导出），纹理没解码就会整段视频是灰模
+  await prepareFaces(subject.version, subject.facesAt(0))
   const options = captureOptions(subject, planFrames(subject))
   if (format === 'mp4') return captureMp4(options)
   if (format === 'webp') return captureWebp(options)
@@ -285,6 +287,7 @@ export async function exportAnimation(subject: ModelSubject, format: CaptureForm
 }
 
 export async function exportStill(subject: ModelSubject): Promise<Blob | null> {
+  await prepareFaces(subject.version, subject.facesAt(0))
   return capturePng(captureOptions(subject, planFrames(subject)), 0.6)
 }
 

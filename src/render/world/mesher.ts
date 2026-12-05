@@ -45,6 +45,102 @@ export interface VoxelOptions {
 /** 顶点顺序：四边形拆两个三角形，与模型路径保持一致 */
 const QUAD_TRIANGLES = [0, 1, 2, 0, 2, 3] as const
 
+/** 法线主轴（0=x 1=y 2=z），由面朝向直接给出，避免每次重算叉积 */
+const DIR_AXIS: Record<FaceDir, 0 | 1 | 2> = {
+  negX: 0,
+  posX: 0,
+  negY: 1,
+  posY: 1,
+  negZ: 2,
+  posZ: 2,
+}
+
+/**
+ * 单格的基础遮蔽值。
+ *
+ * @constraint 0.2 是原版 `BlockBehaviour.getShadeBrightness` 的常量，
+ *      字节码是 `isCollisionShapeFullBlock ? 0.2f : 1.0f`。不是可调的
+ *      渐变系数——改动它等于换一套光照模型，和三面档位对不上。
+ */
+const AO_OCCLUDED = 0.2
+const AO_OPEN = 1
+
+/** 每个轴对应的面内两轴，顺序固定，供角点与权重共用 */
+const AXIS_PAIR: Record<0 | 1 | 2, [0 | 1 | 2, 0 | 1 | 2]> = {
+  0: [1, 2],
+  1: [0, 2],
+  2: [0, 1],
+}
+
+/**
+ * 算出这一面四个角的遮蔽值，顺序为 (a1,a2) = (0,0) (1,0) (1,1) (0,1)。
+ *
+ * @why 先把「面」归一成 4 个角，再让顶点按自己在面内的位置加权——这是钠
+ *      的做法（`AoFaceData.initLightData` 填 `ao[4]`，`getBlendedShade`
+ *      用权重混合）。反过来按「顶点是否落在格角」二值判断，会让台阶顶面、
+ *      耕地侧面、栅栏横杆这些非满格面永远拿不到遮蔽，看上去是平贴的纸片。
+ *
+ * @constraint 采样层在**沿法线外一格**。查本层会把方块自己算进遮挡，
+ *      整面直接压暗。
+ */
+function faceCornerAo(
+  x: number,
+  y: number,
+  z: number,
+  dir: FaceDir,
+  solid: (x: number, y: number, z: number) => boolean,
+): [number, number, number, number] {
+  const n = DIR_NORMAL[dir]
+  const [a1, a2] = AXIS_PAIR[DIR_AXIS[dir]]
+  const base: [number, number, number] = [x + n[0], y + n[1], z + n[2]]
+
+  const at = (o1: number, o2: number): number => {
+    const p: [number, number, number] = [base[0], base[1], base[2]]
+    p[a1] += o1
+    p[a2] += o2
+    return solid(p[0], p[1], p[2]) ? AO_OCCLUDED : AO_OPEN
+  }
+
+  const center = at(0, 0)
+  const n1 = at(-1, 0)
+  const p1 = at(1, 0)
+  const n2 = at(0, -1)
+  const p2 = at(0, 1)
+
+  // 原版是 (side1 + side2 + corner + center) / 4，四点等权。
+  // 两侧都被挡住时 corner 必然也被挡住，结果落到 0.4——这正是"三面遮挡"
+  // 那一档，不需要单独写特例。
+  return [
+    (n1 + n2 + at(-1, -1) + center) * 0.25,
+    (p1 + n2 + at(1, -1) + center) * 0.25,
+    (p1 + p2 + at(1, 1) + center) * 0.25,
+    (n1 + p2 + at(-1, 1) + center) * 0.25,
+  ]
+}
+
+/**
+ * 顶点在面内的位置 → 四角遮蔽的双线性混合。
+ *
+ * @constraint 顶点坐标是 0..16 的模型单位，必须先夹到 [0,1] 再算权重。
+ *      栅栏横杆会伸出到 -2 / 18，不夹会把权重算成负数，出现负亮度。
+ *      钠在这里用 `Mth.clamp`，同一个原因。
+ */
+function blendCornerAo(
+  corners: [number, number, number, number],
+  dir: FaceDir,
+  px: number,
+  py: number,
+  pz: number,
+): number {
+  const [a1, a2] = AXIS_PAIR[DIR_AXIS[dir]]
+  const p = [px, py, pz]
+  const u = Math.min(1, Math.max(0, p[a1]! / 16))
+  const v = Math.min(1, Math.max(0, p[a2]! / 16))
+  return (
+    corners[0] * (1 - u) * (1 - v) + corners[1] * u * (1 - v) + corners[2] * u * v + corners[3] * (1 - u) * v
+  )
+}
+
 /**
  * 把整块体素变成按纹理分组的三角形批。
  *
@@ -64,6 +160,18 @@ export function buildVoxelBatches(volume: BlockVolume, geometry: BlockGeometry, 
     const paletteIndex = volume.data[index] ?? 0
     if (paletteIndex === 0) return null
     return volume.palette[paletteIndex]?.name ?? null
+  }
+
+
+  /**
+   * 越界一律按"开阔"处理。
+   *
+   * @why 结构导出的是被切出来的一块，边缘外面是虚空。把边界当实心会让整个
+   *      模型的四周镶一圈假阴影，看起来像装进了盒子。
+   */
+  const solidAt = (x: number, y: number, z: number): boolean => {
+    const name = at(x, y, z)
+    return name !== null && geometry.isOpaque(name)
   }
 
   for (let y = min[1]; y < Math.min(max[1], sy); y += 1) {
@@ -99,14 +207,30 @@ export function buildVoxelBatches(volume: BlockVolume, geometry: BlockGeometry, 
           const g = Math.min(255, Math.round(255 * shade * (tint ? tint[1] : 1)))
           const b = Math.min(255, Math.round(255 * shade * (tint ? tint[2] : 1)))
 
+          /**
+           * 逐顶点遮蔽：面级算一次四角，顶点只做加权。
+           *
+           * @performance 四角各要 4 次 `solid` 查询，若放在顶点循环里就是
+           *      4 倍重复。结构动辄几万格，这里省下的是百万级的邻接查询。
+           */
+          let aoCorners: [number, number, number, number] | null = null
+          if (shaded && ref.dir) {
+            aoCorners = faceCornerAo(x, y, z, ref.dir, solidAt)
+          }
+
           for (const corner of QUAD_TRIANGLES) {
+            const px = ref.face[corner * 3] ?? 0
+            const py = ref.face[corner * 3 + 1] ?? 0
+            const pz = ref.face[corner * 3 + 2] ?? 0
+            // 两个三角形共用 4 个角，同一个角两处必须用同一个系数，否则接缝处会出现亮线
+            const k = aoCorners && ref.dir ? blendCornerAo(aoCorners, ref.dir, px, py, pz) : 1
             writer.block(
-              x + (ref.face[corner * 3] ?? 0) / 16,
-              y + (ref.face[corner * 3 + 1] ?? 0) / 16,
-              z + (ref.face[corner * 3 + 2] ?? 0) / 16,
-              r,
-              g,
-              b,
+              x + px / 16,
+              y + py / 16,
+              z + pz / 16,
+              Math.round(r * k),
+              Math.round(g * k),
+              Math.round(b * k),
               255,
               ref.face[12 + corner * 2] ?? 0,
               ref.face[13 + corner * 2] ?? 0,

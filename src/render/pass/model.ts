@@ -10,7 +10,7 @@
  *      表现是"整个模型糊成同一张图的碎片"。
  */
 import { VertexWriter, BLOCK_LAYOUT } from '../core/buffer'
-import { cardinalShade, CARDINAL_LIGHTING } from '../lighting/directions'
+import { itemShade } from '../lighting/directions'
 import type { Vec3 } from '../core/types'
 
 /** 与 `src/lib/scene.ts` 的 Face3D 结构一致，但不直接依赖它 */
@@ -80,12 +80,12 @@ export function faceNormal(pts: number[]): Vec3 {
 /**
  * 把一批面按纹理分组并网格化。
  *
- * @constraint 顶点色必须用 `CardinalLighting.DEFAULT`（1.0 / 0.8 / 0.6 / 0.5）。
- *      这是原版 `CardinalLighting` 的权威值，用它才能让台阶、墙、地面的
- *      层次和游戏里一致。之前用的是"提亮过一档"的自造表，
- *      整体偏灰，建筑看起来像塑料模型。
+ * @constraint 顶点色必须用 `itemShade`（`minecraft_mix_light` + `ITEMS_3D`），
+ *      不能用 `CardinalLighting`。后者是**世界地形**的档位表，方块物品在
+ *      GUI 里走的是 `item` 管线：环境光 0.4 + 两束方向光按法线点积。
+ *      混用表现为顶面都对、侧面全糊成一个色阶，方块看起来像纸盒。
  */
-export function buildModelBatches(faces: ModelFace[], lightTable = CARDINAL_LIGHTING): ModelBatch[] {
+export function buildModelBatches(faces: ModelFace[]): ModelBatch[] {
   const groups = new Map<string, ModelFace[]>()
   for (const face of faces) {
     const key = `${face.tex}|${face.translucent ? 1 : 0}`
@@ -103,7 +103,7 @@ export function buildModelBatches(faces: ModelFace[], lightTable = CARDINAL_LIGH
     for (const face of bucket) {
       const normal = faceNormal(face.pts)
       // 满亮层跳过方向光照；不参与光照的面（草、粒子）也不压暗
-      const shadeValue = face.unlit ? 1 : face.shade ? cardinalShade(normal, lightTable) : 1
+      const shadeValue = face.unlit ? 1 : face.shade ? itemShade(normal) : 1
       const tint = face.tint
       const r = Math.min(255, Math.round(255 * shadeValue * (tint ? tint[0] : 1)))
       const g = Math.min(255, Math.round(255 * shadeValue * (tint ? tint[1] : 1)))

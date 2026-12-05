@@ -53,6 +53,20 @@ export function AppShell() {
       pill.style.opacity = '0'
       return
     }
+    /**
+     * @constraint 先把当前项滚进可视区，再量药丸。
+     *
+     * 手机端十个导航项放不进 390px，导航是横向滚动的：直接打开 /sounds 时
+     * 滚动位置停在最左，「音效」这一项在屏幕外——顶栏上看得见的最右一项是
+     * 「界面」，用户无法判断自己在哪一页，也不知道右边还有内容。
+     *
+     * @constraint 用赋值而不是 scrollIntoView({behavior:'smooth'})：后者是异步的，
+     * 量药丸时会读到滚动中途的坐标。offsetLeft 是相对内容算的，滚动本身不影响它。
+     */
+    if (nav.scrollWidth > nav.clientWidth + 1) {
+      const target = active.offsetLeft + active.offsetWidth / 2 - nav.clientWidth / 2
+      nav.scrollLeft = Math.max(0, Math.min(target, nav.scrollWidth - nav.clientWidth))
+    }
     pill.style.opacity = '1'
     pill.style.translate = `${active.offsetLeft}px 0`
     pill.style.width = `${active.offsetWidth}px`

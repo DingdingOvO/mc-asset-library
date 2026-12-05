@@ -129,6 +129,52 @@ export const CARDINAL_LIGHTING_NETHER = {
 } as const
 
 /**
+ * `minecraft_mix_light` 的 JS 侧复刻（`shaders/include/light.glsl`）。
+ *
+ * @why 物品栏里的方块**不是**按 `CardinalLighting` 打光的。原版只有世界地形
+ *      （`Lighting.Entry.LEVEL`）用那张六面档位表，因为地形的顶点色在区块
+ *      网格里烘焙，必须与邻居一致；而 GUI 物品走 `item` 管线，
+ *      顶点着色器调 `minecraft_mix_light(Light0, Light1, Normal, Color)`：
+ *      `min(1, (max(0,N·L0) + max(0,N·L1)) * 0.6 + 0.4)`。
+ *      用档位表渲染 GUI 物品，六个面的亮度关系与原版不同——顶面同样 1.0，
+ *      但侧面从原版的 0.4/1.0 变成 0.6/0.6，两块相邻的面糊成同一色，
+ *      方块看起来像"纸盒"而不是原版那种一强一弱的立体感。
+ *
+ * @constraint 0.6 与 0.4 是 shader 里的 `MINECRAFT_LIGHT_POWER` /
+ *      `MINECRAFT_AMBIENT_LIGHT`，不是可调参数。改动这两个值等于换掉整条管线。
+ */
+function mixLightShade(n: Vec3, pair: LightPair): number {
+  const dot0 = Math.max(0, n[0] * pair.light0[0] + n[1] * pair.light0[1] + n[2] * pair.light0[2])
+  const dot1 = Math.max(0, n[0] * pair.light1[0] + n[1] * pair.light1[1] + n[2] * pair.light1[2])
+  return Math.min(1, (dot0 + dot1) * 0.6 + 0.4)
+}
+
+/**
+ * GUI 物品用的光：`Lighting.Entry.ITEMS_3D` 的方向，翻到本站的 y 向上坐标系。
+ *
+ * @constraint 必须同时翻光方向的 y。`Lighting` 构造里对 ITEMS_3D 做的第一件事
+ *      就是 `scaling(1, -1, 1)`，那是把世界光转进 MC 的 y 向下模型空间；
+ *      本站模型在这一步之前已经把 y 翻正（`scripts/fetch-assets.mjs` 的
+ *      `FACE_DIRS`），所以只翻光、不翻模型，点积才不变号。
+ */
+const ITEM_LIGHT_PAIR: LightPair = {
+  light0: [LIGHTING.items_3d.light0[0], -LIGHTING.items_3d.light0[1], LIGHTING.items_3d.light0[2]],
+  light1: [LIGHTING.items_3d.light1[0], -LIGHTING.items_3d.light1[1], LIGHTING.items_3d.light1[2]],
+}
+
+/**
+ * GUI 物品/方块模型的面亮度。
+ *
+ * @why 独立成一个函数，是为了让 CPU 光栅（图标、容器、导出）与 GPU 管线
+ *      的顶点色走同一条公式。之前 CPU 用 `1 / 0.88 / 0.76 / 0.66`、
+ *      GPU 用 `CardinalLighting`，同一个方块在列表里和在槽位里亮度不同，
+ *      导出的图和屏幕上看到的对不上。
+ */
+export function itemShade(n: Vec3): number {
+  return mixLightShade(n, ITEM_LIGHT_PAIR)
+}
+
+/**
  * 按法线取六面亮度。
  *
  * @constraint 用主分量判定而不是点积。点积让斜面亮度连续渐变，

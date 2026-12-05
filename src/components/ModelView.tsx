@@ -226,8 +226,20 @@ export function ModelView({
   const holderRef = useRef<HTMLDivElement>(null)
   const isFlat = subject.kind === 'block' && Boolean(subject.flat)
   const base = isFlat ? FLAT_ROTATION : subject.kind === 'entity' ? ENTITY_ROTATION : DEFAULT_ROTATION
-  const baseRx = base[0]
-  const baseRy = base[1]
+  /**
+   * @constraint 方块的基准角取 `display.gui.rotation`。
+   *
+   * 原版把「这个模型在物品栏里怎么摆」写在模型的 `display.gui.rotation` 里，
+   * 默认 30/225，但栅栏是 30/135、告示牌和墙上的挂件各有自己的角度。
+   * 全站按 225 画，栅栏就成了一根柱子、贴墙的牌子成了正面照——
+   * 这不是渲染器的问题，是根本没用模型的摆放声明。
+   *
+   * @constraint 平面物品（`isFlat`）必须排除在外：它们要正对相机，
+   *      套上 30/225 会被压成一条线，`FLAT_ROTATION` 就是为它们准备的。
+   */
+  const blockRotation = !isFlat && subject.kind === 'block' ? subject.display?.rotation : null
+  const baseRx = blockRotation?.[0] ?? base[0]
+  const baseRy = blockRotation?.[1] ?? base[1]
 
   /**
    * 角度状态放在 ref 里而不是 state。

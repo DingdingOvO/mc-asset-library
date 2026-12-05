@@ -11,8 +11,9 @@
 import type { RasterFace, TexelSource } from './raster'
 import { rasterize } from './raster'
 import { textureSrc } from './mc'
-import { peekTexel } from './texel'
+import { loadTexel, peekTexel } from './texel'
 import { hasWebGl, modelPipeline, type ModelFace } from '@/render'
+import { itemShade } from '@/render/lighting/directions'
 import { apply3, pixelScale, rotationXYZ } from '@/render/camera/projection'
 
 export type Vec3 = [number, number, number]
@@ -139,17 +140,6 @@ export const ENTITY_ROTATION: [number, number, number] = [16, 200, 0]
 
 /** 平面物品的正视角：正对相机，只俯 10° 让 1 像素的厚度露出来 */
 export const FLAT_ROTATION: [number, number, number] = [10, 0, 0]
-
-/** 主光方向（世界坐标，y 向上） */
-const LIGHT: Vec3 = [0.42, 0.78, -0.46]
-
-/**
- * @constraint 用游戏的分面亮度表而不是纯点积：点积让斜面亮度连续渐变，
- *      整块看起来发灰、发"软"；游戏里每个朝向是一个固定档位，转 45° 会跳变，
- *      那种硬朗的层次才是方块世界的观感。这里用的是 MC 的六面亮度，
- *      整体提亮过一档，避免深色方块糊成黑块。
- */
-const FACE_LUMA = { up: 1, ns: 0.88, ew: 0.76, down: 0.66 }
 
 /** 轴对齐包围盒（模型单位，y 向上） */
 export interface Bounds {
@@ -302,14 +292,27 @@ const FALLBACK: TexelSource = {
   height: 1,
 }
 
-/** 某朝向的固定亮度档位 */
-function faceLuma(n: Vec3): number {
-  const ax = Math.abs(n[0])
-  const ay = Math.abs(n[1])
-  const az = Math.abs(n[2])
-  if (ay >= ax && ay >= az) return n[1] > 0 ? FACE_LUMA.up : FACE_LUMA.down
-  if (ax >= az) return FACE_LUMA.ew
-  return FACE_LUMA.ns
+/**
+ * 把这批面用到的纹理全部解到 `peekTexel` 能命中的状态。
+ *
+ * @why `projectFaces` 是同步的（要能被动画循环每帧调用），遇到未解码的纹理
+ *      只能落 `FALLBACK`——一块 122 灰。而图标 / 容器 / 导出都是"渲染一次就
+ *      缓存位图"，于是第一次渲染的灰模会被永久记住：工作台里所有容器和物品
+ *      都是深灰色方块，导出的 PNG 也一样。
+ *      这个函数的契约是：**调用方在 drawScene 之前 await 它**。
+ *
+ * @constraint 必须过滤掉不含 `/` 的裸名字（`#all` 这类自引用），否则会为
+ *      每个模型多发一条必然 404 的请求。
+ */
+export async function prepareFaces(version: string, faces: Face3D[]): Promise<void> {
+  const jobs = new Set<string>()
+  for (const face of faces) {
+    if (!face.tex.includes('/')) continue
+    const url = textureSrc(version, face.tex)
+    if (!peekTexel(url)) jobs.add(url)
+  }
+  if (jobs.size === 0) return
+  await Promise.all([...jobs].map((url) => loadTexel(url)))
 }
 
 export interface ProjectResult {
@@ -396,10 +399,10 @@ export function projectFaces(faces: Face3D[], options: ProjectOptions): ProjectR
     const len = Math.hypot(nx, ny, nz) || 1
     const normal: Vec3 = [nx / len, ny / len, nz / len]
 
-    const luma = face.shade ? faceLuma(normal) : 1
-    const dot = Math.max(0, normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2])
-    // 档位亮度 + 一点点方向光，避免同一档位的面完全同色
-    const light = face.unlit ? 1 : luma * (0.9 + 0.1 * dot) * gain
+    // @why 用 itemShade 而不是六面档位表：原版 GUI 物品是逐顶点点积，
+    //      斜踏面 / 铁轨 / 旗帜拿到的也是连续值，查表会把 45° 的面并到最近的
+    //      正交方向，斜面和相邻正视面糊成一片。
+    const light = face.unlit ? 1 : (face.shade ? itemShade(normal) : 1) * gain
 
     // @constraint 纹理没就绪时用 1 像素占位而不是跳过：跳过会让整个面消失，
     //              用户看到的是"模型缺了一块"

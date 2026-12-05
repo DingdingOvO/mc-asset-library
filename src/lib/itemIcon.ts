@@ -1,7 +1,7 @@
 import { loadBakeShard, loadBlockModels } from './blockmodels'
 import { blockFaces } from './faceBuild'
 import { textureSrc } from './mc'
-import { DEFAULT_ROTATION, drawScene, pivotOf, type Face3D } from './scene'
+import { DEFAULT_ROTATION, drawScene, pivotOf, prepareFaces, type Face3D } from './scene'
 
 /**
  * 物品图标：把一件物品画成一张小图，供容器槽位与导出复用。
@@ -106,13 +106,23 @@ async function renderIcon(
   const [canvas, ctx] = makeCanvas(size)
   if (faces && faces.length > 0 && !flat) {
     const geometry: Face3D[] = blockFaces(faces, meta.textures, meta.anims, 0, meta.alpha)
+    // @constraint 必须先等纹理：drawScene 是同步的，抢跑会把整批图标画成灰模
+    await prepareFaces(version, geometry)
+    const display = meta.displays[itemId] ?? null
+    /**
+     * @constraint 视角取 `display.gui.rotation`，不能用固定的 30/225。
+     *      栅栏的库存模型是沿 z 轴铺开的一小段，原版给它的 gui 旋转是
+     *      `[30,135,0]`；按 225 画等于从侧面看一条木板，图标退化成一根柱子。
+     *      告示牌、墙上挂件、铁轨同理——凡是模型本身有"朝向"的方块都会错。
+     */
+    const rotation = display?.rotation
     drawScene(ctx, {
       faces: geometry,
       size,
-      rotX: DEFAULT_ROTATION[0],
-      rotY: DEFAULT_ROTATION[1],
+      rotX: rotation?.[0] ?? DEFAULT_ROTATION[0],
+      rotY: rotation?.[1] ?? DEFAULT_ROTATION[1],
       fit: 'block',
-      display: meta.displays[itemId] ?? null,
+      display,
       version,
       supersample: 2,
       // @why 槽位里没有地面，投影会糊在物品自己身上

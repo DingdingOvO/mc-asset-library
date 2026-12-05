@@ -27,8 +27,14 @@ const RAD = Math.PI / 180
 const ALPHA_CUTOFF = 0.1
 
 export interface VoxelCamera {
-  /** 画布边长（物理像素） */
+  /** 画布宽度（物理像素） */
   size: number
+  /**
+   * 画布高度。不传等于 `size`（正方形）。
+   * @constraint 比例按**短边**定：GPU 侧 `frameFor` 也这么做。两边口径不一致时
+   *      切后端模型会突然变大变小。
+   */
+  height?: number
   rotX: number
   rotY: number
   zoom: number
@@ -108,10 +114,22 @@ interface Sprite {
   v1: number
   u2: number
   v2: number
-  /** 顶点色（已含方向亮度） */
-  r: number
-  g: number
-  b: number
+  /**
+   * 三个顶点的颜色（已含方向亮度与环境光遮蔽）。
+   *
+   * @why 必须逐顶点存。AO 是逐顶点算的，整面取同一个值会让一格见方的
+   *      遮蔽变成硬边色块——同一面墙上出现深浅不一的方块，像贴图接缝。
+   *      GPU 侧顶点色本来就走插值，CPU 这里不插值就和 GPU 出两张不同的图。
+   */
+  r0: number
+  g0: number
+  b0: number
+  r1: number
+  g1: number
+  b1: number
+  r2: number
+  g2: number
+  b2: number
   texel: TexelSource | null
   /** 贴图带中间 alpha，需要与已有像素混合 */
   blend: boolean
@@ -131,9 +149,12 @@ export async function paintVoxelsCpu(
   const ctx = canvas.getContext('2d')
   if (!ctx) return { triangles: 0, textured: 0 }
 
-  const size = camera.size
-  const pxPerUnit = (size * (camera.fraction ?? 0.84) * camera.zoom) / camera.span
-  const half = size / 2
+  const w = Math.max(1, Math.round(camera.size))
+  const h = Math.max(1, Math.round(camera.height ?? camera.size))
+  /** 比例只由短边决定，长边多出来的部分就是构图余量 */
+  const pxPerUnit = (Math.min(w, h) * (camera.fraction ?? 0.84) * camera.zoom) / camera.span
+  const halfX = w / 2
+  const halfY = h / 2
   const rot = rotationXYZ(camera.rotX * RAD, camera.rotY * RAD, 0)
   const [px, py, pz] = camera.pivot
 
@@ -179,15 +200,15 @@ export async function paintVoxelsCpu(
       const vb = apply3(rot, [bx, by, bz])
       const vc = apply3(rot, [cx, cy, cz])
 
-      const x0 = half + va[0] * pxPerUnit
-      const y0 = half - va[1] * pxPerUnit
-      const x1 = half + vb[0] * pxPerUnit
-      const y1 = half - vb[1] * pxPerUnit
-      const x2 = half + vc[0] * pxPerUnit
-      const y2 = half - vc[1] * pxPerUnit
+      const x0 = halfX + va[0] * pxPerUnit
+      const y0 = halfY - va[1] * pxPerUnit
+      const x1 = halfX + vb[0] * pxPerUnit
+      const y1 = halfY - vb[1] * pxPerUnit
+      const x2 = halfX + vc[0] * pxPerUnit
+      const y2 = halfY - vc[1] * pxPerUnit
 
-      if (Math.max(x0, x1, x2) < 0 || Math.min(x0, x1, x2) > size) continue
-      if (Math.max(y0, y1, y2) < 0 || Math.min(y0, y1, y2) > size) continue
+      if (Math.max(x0, x1, x2) < 0 || Math.min(x0, x1, x2) > w) continue
+      if (Math.max(y0, y1, y2) < 0 || Math.min(y0, y1, y2) > h) continue
 
       // 退化成一条线的三角形（侧面被压扁）没有填充面积，跳过省像素循环
       const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
@@ -209,9 +230,15 @@ export async function paintVoxelsCpu(
         v1: view.getFloat32(o1 + 20, true),
         u2: view.getFloat32(o2 + 16, true),
         v2: view.getFloat32(o2 + 20, true),
-        r: view.getUint8(o0 + 12),
-        g: view.getUint8(o0 + 13),
-        b: view.getUint8(o0 + 14),
+        r0: view.getUint8(o0 + 12),
+        g0: view.getUint8(o0 + 13),
+        b0: view.getUint8(o0 + 14),
+        r1: view.getUint8(o1 + 12),
+        g1: view.getUint8(o1 + 13),
+        b1: view.getUint8(o1 + 14),
+        r2: view.getUint8(o2 + 12),
+        g2: view.getUint8(o2 + 13),
+        b2: view.getUint8(o2 + 14),
         texel: texel ?? null,
         blend: batch.translucent,
       })
@@ -221,10 +248,10 @@ export async function paintVoxelsCpu(
   // 画家算法：相机空间 z 越小越远（相机朝 -Z 看），先画远的
   items.sort((a, b) => a.z - b.z)
 
-  const image = ctx.createImageData(size, size)
+  const image = ctx.createImageData(w, h)
   const out = image.data
-  const width = size
-  const height = size
+  const width = w
+  const height = h
 
   for (const tri of items) {
     drawTriangle(out, width, height, tri)
@@ -282,9 +309,11 @@ function drawTriangle(
       const w2 = 1 - w0 - w1
       if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue
 
-      let r = tri.r
-      let g = tri.g
-      let b = tri.b
+      // 重心坐标插值顶点色。w0/w1/w2 已经是归一化的顶点权重，
+      // 这里多算 3 次乘加换来 AO 的连续过渡，比 flat 取顶点 0 便宜得多地"对"。
+      let r = w0 * tri.r0 + w1 * tri.r1 + w2 * tri.r2
+      let g = w0 * tri.g0 + w1 * tri.g1 + w2 * tri.g2
+      let b = w0 * tri.b0 + w1 * tri.b1 + w2 * tri.b2
       let a = 255
 
       if (data && tw > 0 && th > 0) {

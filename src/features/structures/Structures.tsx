@@ -269,6 +269,8 @@ interface PreviewProps {
 interface Prepared {
   batches: VoxelBatch[]
   span: number
+  /** 按画布宽高比折算的构图放大系数，见装配段注释 */
+  fitZoom: number
   /** 转台枢轴（体积坐标），取内容包围盒中心 */
   pivot: [number, number, number]
   /** 没有 WebGL2 时走 2D 画家算法，见 `render/world/cpuPaint` */
@@ -296,8 +298,16 @@ function StructurePreview({ path, version }: PreviewProps) {
   const [backdrop, setBackdrop] = useState<'transparent' | '#ffffff' | '#11141a'>('transparent')
   const [busy, setBusy] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
-  /** 绘制缓冲边长（物理像素）。按容器实测尺寸 × DPR 算，写死会在高分屏上糊 */
-  const [size, setSize] = useState(768)
+  /**
+   * 绘制缓冲（物理像素）。按容器实测尺寸 × DPR 算，写死会在高分屏上糊。
+   *
+   * @constraint 必须跟着容器的宽高比走，不能取 `min(w,h)` 造一个正方形缓冲。
+   *      预览面板是 800×450 的横向区域，正方形缓冲配 `object-fit: contain`
+   *      只会缩成中间一块 450×450 的方图：左右各留 175px 空底，
+   *      结构本身再按短边取景，最终只占面板宽度的三分之一——
+   *      用户看到的"模型小得离谱"是这两层缩一起造成的。
+   */
+  const [box, setBox] = useState({ w: 768, h: 448 })
 
   const template = useAsync(`${version}|${path ?? ''}`, () =>
     path ? loadStructure(version, path) : Promise.resolve(null),
@@ -319,11 +329,11 @@ function StructurePreview({ path, version }: PreviewProps) {
     if (!canvas) return
     const apply = () => {
       const rect = canvas.getBoundingClientRect()
-      const next = Math.max(240, Math.round(Math.min(rect.width, rect.height || rect.width) * currentDpr()))
-      if (next === canvas.width) return
-      canvas.width = next
-      canvas.height = next
-      setSize(next)
+      const nextW = Math.max(240, Math.round(rect.width * currentDpr()))
+      const nextH = Math.max(160, Math.round((rect.height || rect.width) * currentDpr()))
+      if (nextW !== canvas.width) canvas.width = nextW
+      if (nextH !== canvas.height) canvas.height = nextH
+      setBox((prev) => (prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH }))
     }
     apply()
     const observer = new ResizeObserver(apply)
@@ -367,14 +377,31 @@ function StructurePreview({ path, version }: PreviewProps) {
        */
       const horiz = Math.hypot(dx, dz)
       const pitch = (22 * Math.PI) / 180
-      const span =
-        Math.max(
-          horiz * Math.cos(pitch) + dy * Math.sin(pitch) * 0.6,
-          dy * Math.cos(pitch) + horiz * Math.sin(pitch),
-        ) * 1.06
+      const spanX = horiz * 1.02
+      const spanY = dy * Math.cos(pitch) + horiz * Math.sin(pitch)
+      const span = Math.max(spanX, spanY) * 1.06
+      /**
+       * 把「装得下」换算成 zoom。
+       *
+       * @why 渲染器只按短边定比例（`pixelScale` / `frameFor` 都用 min(w,h)），
+       *      因为 GPU 与 CPU 必须同口径。但结构绝大多数是「宽而扁」的营地、
+       *      村庄、沉船：短边是 450，按短边取景后 30 格宽的建筑只占 800px 面板
+       *      的三分之一，剩下全是空底。
+       *      这里按两个屏幕轴分别算能装多大，取小的那个（保证两边都不裁切），
+       *      再折算成 zoom 交给渲染器——不改变两条渲染路径的取景规则，
+       *      只在这一页把构图撑满。
+       *
+       * @constraint 上限 2.6：`horiz` 是包围盒对角，实际投影宽度通常小于它，
+       *      放太大时高塔的顶角会顶出画布。
+       */
+      const fraction = 0.84
+      const kShort = (Math.min(box.w, box.h) * fraction) / span
+      const kWanted = Math.min((box.w * fraction) / spanX, (box.h * fraction) / spanY)
+      const fitZoom = Math.max(0.6, Math.min(2.6, kWanted / kShort))
       setPrepared({
         batches,
         span,
+        fitZoom,
         pivot: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
         cpu,
         hollow: ids.filter((id) => !INVISIBLE_BLOCKS.has(id) && geometry.facesOf(id).length === 0),
@@ -387,7 +414,7 @@ function StructurePreview({ path, version }: PreviewProps) {
     return () => {
       alive = false
     }
-  }, [scene, ids, version])
+  }, [scene, ids, version, box.w, box.h])
 
   // 二：渲染（姿态、网格或画布尺寸变化都重画）
   useEffect(() => {
@@ -408,10 +435,11 @@ function StructurePreview({ path, version }: PreviewProps) {
           canvas,
           prepared.batches,
           {
-            size,
+            size: box.w,
+            height: box.h,
             rotX: pose.rotX,
             rotY: pose.rotY,
-            zoom: pose.zoom,
+            zoom: pose.zoom * prepared.fitZoom,
             span: prepared.span,
             pivot: prepared.pivot,
             fraction: 0.84,
@@ -436,20 +464,21 @@ function StructurePreview({ path, version }: PreviewProps) {
       `${path}|${prepared.batches.reduce((n, batch) => n + batch.vertexCount, 0)}`,
       prepared.batches,
       {
-        size,
+        size: box.w,
+        height: box.h,
         rotX: pose.rotX,
         rotY: pose.rotY,
         pivot: prepared.pivot,
         fit: 'auto',
         span: prepared.span,
-        zoom: pose.zoom,
+        zoom: pose.zoom * prepared.fitZoom,
         // @constraint 体素坐标单位是格，不是模型的 16 单位。忘了传会让
         //      32 格宽的城堡渲染成 2 格高的小方块。
         unitsPerBlock: 1,
       },
       version,
     )
-  }, [prepared, pose, path, version, size])
+  }, [prepared, pose, path, version, box.w, box.h])
 
   // 拖拽旋转
   useEffect(() => {
@@ -546,7 +575,7 @@ function StructurePreview({ path, version }: PreviewProps) {
 
   return (
     <div className="struct__stage">
-      <canvas ref={canvasRef} className="struct__canvas" width={size} height={size} />
+      <canvas ref={canvasRef} className="struct__canvas" width={box.w} height={box.h} />
       <p className="struct__status">
         {template.loading ? '读取结构文件…' : status}
         {prepared && prepared.hollow.length > 0 && (
