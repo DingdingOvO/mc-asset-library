@@ -41,6 +41,10 @@
   --shadow-sm: 0 1px 2px rgb(16 24 40 / 5%);
   --shadow-md: 0 4px 12px -2px rgb(16 24 40 / 8%), 0 2px 6px -2px rgb(16 24 40 / 5%);
   --shadow-lg: 0 24px 48px -12px rgb(16 24 40 / 24%);
+  /* 卡片：默认一层几乎看不见的投影托住，悬停时浮起、阴影扩散变柔。
+     两层叠加（近处紧凑 + 远处弥散）是「浮起来」质感的关键，不是发光。 */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 4%);
+  --shadow-card-hover: 0 14px 30px -10px rgb(16 24 40 / 16%), 0 4px 10px -4px rgb(16 24 40 / 6%);
   --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 
   /* 圆角 */
@@ -116,9 +120,6 @@
   --dur-fast: 0.12s;
   --dur: 0.2s;
   --dur-spring: 0.5s;
-  /* 交错入场：第 n 个元素延迟 n × step，封顶见 motion.css */
-  --stagger-step: 28ms;
-  --stagger-cap: 16;
 
   /* 层级 */
   --z-sticky: 10;
@@ -165,6 +166,8 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-md: 0 4px 14px -2px rgb(0 0 0 / 50%);
   --shadow-lg: 0 28px 56px -12px rgb(0 0 0 / 70%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-card-hover: 0 14px 30px -10px rgb(0 0 0 / 55%), 0 4px 10px -4px rgb(0 0 0 / 35%);
 
   color-scheme: dark;
 }

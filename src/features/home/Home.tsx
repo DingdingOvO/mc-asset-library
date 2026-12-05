@@ -1,7 +1,6 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CubeIcon, ListIcon, SoundIcon, TextIcon, WallIcon } from '@/components/icons'
-import { CountUp } from '@/components/CountUp'
 import { LoadingState, Page, SearchField } from '@/ui'
 import { useLibrary } from '@/lib/useLibrary'
 import { textureSrc } from '@/lib/mc'
@@ -59,14 +58,8 @@ const COLLAGE = [
 function HeroCollage({ version }: { version: string }) {
   return (
     <div className="hero__collage" aria-hidden="true">
-      {COLLAGE.map((id, index) => (
-        <img
-          key={id}
-          src={textureSrc(version, id)}
-          alt=""
-          loading="lazy"
-          style={{ '--i': index } as CSSProperties}
-        />
+      {COLLAGE.map((id) => (
+        <img key={id} src={textureSrc(version, id)} alt="" loading="lazy" />
       ))}
     </div>
   )
@@ -133,9 +126,7 @@ export default function Home() {
             {stats.filter((stat) => stat.value > 0).map((stat) => (
               <div key={stat.label} className="stats__item">
                 <dt>{stat.label}</dt>
-                <dd>
-                  <CountUp value={stat.value} />
-                </dd>
+                <dd>{stat.value.toLocaleString('zh-CN')}</dd>
               </div>
             ))}
           </dl>

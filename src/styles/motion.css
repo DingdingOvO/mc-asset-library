@@ -1,329 +1,114 @@
 /**
- * 动效层：入场交错、弹簧反馈、主题扩散。
+ * 动效层：交错入场 + 克制反馈。
  *
- * @why 之前全站只有一条 `page-in`（整块 main 淡入 4px）和 0.12s 的线性 hover，
- *      页面切换像「换了一张图」，点击没有任何回执。这一层把动效分成三类，
- *      每类只有一处定义：
- *        1. 入场（交错）：页面骨架按阅读顺序依次出现，列表只给首屏那几行。
- *        2. 反馈（弹簧）：按下、悬停、选中、开关——位移走 --ease-spring*。
- *        3. 主题：圆形扩散揭幕，而不是整屏颜色瞬变。
+ * @why 只保留两类动效：内容按阅读顺序轻轻出现（交错），以及按钮/开关/弹窗的
+ *      短促反馈（弹簧）。悬停光晕、图标放大、选中弹跳、箭头滑入这些「花活」
+ *      都不要——卡片本身已经靠边框和背景表达了层级，再叠一层会显得吵。
  *
- * @constraint 只动 transform / opacity / clip-path。layout 属性（width/height/top）
- *      一旦进 transition 就会每帧重排，列表页上几十张卡片一起重排直接掉帧。
- * @constraint 入场动画只用 `backwards`，不用 `both`：结束后元素必须回到
- *      「没有任何 transform」的状态，否则 sticky 工具栏、内部 fixed 浮层的
- *      包含块都会被动画留下的 identity transform 改掉。
- * @constraint 必须最后加载（见 index.css），这里要覆盖 ui.css 里同名的 transition。
+ * @constraint 只动 transform / opacity / clip-path。layout 属性进 transition
+ *      会每帧重排，虚拟网格上几十张卡片一起重排直接掉帧。
+ * @constraint 入场动画只用 `backwards`：结束后不能留下 identity transform，
+ *      否则 sticky 工具栏和内部 fixed 浮层的包含块会被改掉。
+ * @constraint 必须最后加载（见 index.css），覆盖 ui.css 里的同名规则。
  */
 
 /* ------------------------------------------------------------------ *
- * 1. 入场
+ * 入场
  * ------------------------------------------------------------------ */
 
 @keyframes rise-in {
   from {
     opacity: 0;
-    translate: 0 10px;
+    translate: 0 6px;
   }
 }
 
-@keyframes pop-in {
-  from {
-    opacity: 0;
-    scale: 0.82;
-    translate: 0 8px;
-  }
-}
-
-/* 页面骨架：面包屑 → 标题 → 说明，依次出现 */
+/* 页头：面包屑 → 标题 → 说明 */
 .page-head > * {
-  animation: rise-in 0.45s var(--ease-out) backwards;
+  animation: rise-in 0.35s var(--ease-out) backwards;
 }
 
 .page-head > :nth-child(1) {
-  animation-delay: 40ms;
+  animation-delay: 0ms;
 }
 
 .page-head > :nth-child(2) {
-  animation-delay: 90ms;
+  animation-delay: 30ms;
 }
 
 .page-head > :nth-child(3) {
-  animation-delay: 140ms;
+  animation-delay: 60ms;
 }
 
 .page-head ~ .toolbar {
-  animation: rise-in 0.45s var(--ease-out) 180ms backwards;
+  animation: rise-in 0.35s var(--ease-out) 100ms backwards;
 }
 
 /*
- * 列表交错。
- * @why 只在 .asset-grid.is-entering 期间生效：虚拟滚动每滚一行都会挂载新卡片，
- *      要是每张都播入场，往下滚时整屏都在闪。is-entering 由 AssetGrid 在
- *      「网格第一次出现内容」后开启约 0.9 秒，之后挂载的卡片直接静止。
- * --i 是卡片在网格里的序号，由 AssetTile 在挂载时写入；超过 --stagger-cap 的
- *      一律用封顶延迟，否则第 60 张要等一秒半才出现。
+ * 列表交错：只在 .asset-grid.is-entering 期间生效。
+ * 虚拟滚动每滚一行都挂载新卡片，逐张播入场会让整屏闪，所以这个窗口只有约
+ * 1.2 秒（见 AssetGrid）。--i 由 AssetTile 写入，超过 10 的一律封顶。
  */
 .asset-grid.is-entering > .tile {
-  animation: tile-in 0.55s var(--ease-out) backwards;
-  animation-delay: calc(
-    min(var(--i, 0), var(--stagger-cap)) * var(--stagger-step) + 120ms
-  );
+  animation: tile-in 0.4s var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 18ms + 80ms);
 }
 
 @keyframes tile-in {
   from {
     opacity: 0;
-    translate: 0 14px;
-    scale: 0.96;
+    translate: 0 8px;
   }
 }
 
 /* ------------------------------------------------------------------ *
- * 2. 反馈
+ * 反馈：只留按下去的那一下
  * ------------------------------------------------------------------ */
 
-/* 按钮：按下立刻缩小，松开用弹簧回弹 */
+/* 按钮按下轻微缩小，松手回弹 */
 .btn {
   transition:
     background var(--dur-fast) ease,
     border-color var(--dur-fast) ease,
     color var(--dur-fast) ease,
-    scale var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur) ease;
-  transition-timing-function: ease, ease, ease, var(--ease-spring-soft), ease;
-}
-
-.btn:hover:not(:disabled) {
-  box-shadow: var(--shadow-sm);
-}
-
-.btn:active:not(:disabled) {
-  scale: 0.96;
-  transition-duration: 0.06s;
-}
-
-.btn--primary:hover:not(:disabled) {
-  box-shadow: var(--shadow-accent);
-}
-
-/* 卡片：抬起 + 轻微放大，缩略图跟着放大一点，落下用弹簧 */
-.tile {
-  transition:
-    border-color var(--dur-fast) ease,
-    background var(--dur-fast) ease,
-    translate 0.4s var(--ease-out),
-    scale 0.4s var(--ease-out),
-    box-shadow 0.25s ease;
-  transition-timing-function: ease, ease, var(--ease-spring-soft),
-    var(--ease-spring-soft), ease;
-}
-
-.tile:hover {
-  translate: 0 -3px;
-  scale: 1.015;
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border-strong));
-  box-shadow: var(--shadow-md);
-}
-
-.tile:active {
-  scale: 0.97;
-  translate: 0 -1px;
-  transition-duration: 0.08s, 0.08s, 0.08s, 0.08s, 0.08s;
-}
-
-.tile__thumb {
-  transition: scale 0.4s var(--ease-out);
-  transition-timing-function: var(--ease-spring-soft);
-}
-
-.tile:hover .tile__thumb {
-  scale: 1.05;
-}
-
-/* 卡片按下选中：边框变色后弹一下，让「选中了」有实感 */
-.tile[aria-pressed='true'] {
-  animation: press-pop 0.45s var(--ease-spring);
-  box-shadow: var(--ring);
-}
-
-@keyframes press-pop {
-  from {
-    scale: 0.96;
-  }
-}
-
-/* 筛选 chip：悬停轻抬，选中弹一下 */
-.chip {
-  transition:
-    background var(--dur-fast) ease,
-    border-color var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    scale 0.4s var(--ease-out);
+    scale var(--dur-fast) var(--ease-out);
   transition-timing-function: ease, ease, ease, var(--ease-spring-soft);
 }
 
-.chip:hover {
-  scale: 1.04;
-}
-
-.chip:active {
-  scale: 0.95;
+.btn:active:not(:disabled) {
+  scale: 0.98;
   transition-duration: 0.06s;
 }
 
-.chip[aria-pressed='true'] {
-  animation: chip-pop 0.45s var(--ease-spring);
-}
-
-@keyframes chip-pop {
-  from {
-    scale: 0.86;
-  }
-}
-
-/* 开关：滑块带一点过冲 */
+/* 开关滑块：最典型的一点弹簧 */
 .switch__track::after {
   transition: translate var(--dur-spring) var(--ease-out);
   transition-timing-function: var(--ease-spring);
 }
 
-.switch__track {
-  transition: background var(--dur) ease;
-}
-
-.switch:hover .switch__track::after {
-  scale: 1.1;
-}
-
-.switch__track::after {
-  transition:
-    translate var(--dur-spring) var(--ease-out),
-    scale 0.3s var(--ease-out);
-  transition-timing-function: var(--ease-spring), var(--ease-spring-soft);
-}
-
-/* 搜索框：聚焦时整条轻微「立起来」 */.search .input {
-  transition:
-    border-color var(--dur-fast) ease,
-    box-shadow var(--dur-fast) ease,
-    scale 0.35s var(--ease-out);
-  transition-timing-function: ease, ease, var(--ease-spring-soft);
-}
-
-.search:focus-within .input {
-  scale: 1.01;
-  border-color: var(--accent);
-  box-shadow: var(--ring), var(--shadow-sm);
-}
-
-.search__clear,
-.search__kbd {
-  transition:
-    opacity var(--dur-fast) ease,
-    scale 0.3s var(--ease-out);
-  transition-timing-function: ease, var(--ease-spring);
-}
-
-.search__clear {
-  animation: pop-in 0.35s var(--ease-spring);
-}
-
-.search__clear:hover {
-  scale: 1.12;
-}
-
-/* 分段控件与页签：选中项用弹簧把白底「弹」出来 */
-.tabs__item,
-.segmented__item {
-  transition:
-    background var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    scale 0.35s var(--ease-out);
-  transition-timing-function: ease, ease, var(--ease-spring-soft);
-}
-
-.tabs__item:active,
-.segmented__item:active {
-  scale: 0.94;
-}
-
-.tabs__item[aria-pressed='true'],
-.segmented__item[aria-pressed='true'] {
-  animation: press-in 0.4s var(--ease-spring);
-}
-
-@keyframes press-in {
-  from {
-    opacity: 0.4;
-    scale: 0.9;
-  }
-}
-
-/* 弹窗：缩放入场带过冲，手机上从底部滑上来 */
+/* 弹窗：很轻地淡入上移，不过冲 */
 .modal {
-  animation: modal-in 0.5s var(--ease-out);
-  animation-timing-function: var(--ease-spring);
+  animation: modal-in 0.28s var(--ease-out);
 }
 
 @keyframes modal-in {
   from {
     opacity: 0;
-    scale: 0.94;
-    translate: 0 16px;
+    translate: 0 8px;
   }
-}
-
-.modal__close {
-  transition:
-    background var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    scale 0.4s var(--ease-out);
-  transition-timing-function: ease, ease, var(--ease-spring-soft);
-}
-
-.modal__close:hover {
-  scale: 1.08;
-}
-
-.modal__close:active {
-  scale: 0.9;
 }
 
 @media (max-width: 720px) {
   @keyframes modal-in {
     from {
       opacity: 0;
-      scale: 1;
-      translate: 0 100%;
+      translate: 0 60%;
     }
   }
 }
 
-/* 数据表行：箭头滑入而不是只变透明度 */
-.table__chevron {
-  transition:
-    opacity var(--dur-fast) ease,
-    translate 0.3s var(--ease-out);
-  transition-timing-function: ease, var(--ease-spring-soft);
-  translate: -4px 0;
-}
-
-.table__row:hover .table__chevron {
-  translate: 0 0;
-}
-
-/* 滚动条拇指：悬停轻微变粗，不改变轨道尺寸 */
-*::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-muted);
-}
-
 /* ------------------------------------------------------------------ *
- * 3. 主题切换：从按钮位置圆形扩散
- *
- * @why 整屏颜色瞬变在深浅两套差异大时会「闪一下」。View Transitions 把
- *      新主题裁成一个逐渐变大的圆，眼睛有东西可以跟着走。
- *      --vt-x / --vt-y 由 ThemeToggle 写在 <html> 上，伪元素能继承到。
+ * 主题切换：从按钮位置圆形扩散
  * ------------------------------------------------------------------ */
 
 ::view-transition-old(root),
@@ -338,7 +123,7 @@
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: vt-reveal 0.5s var(--ease-out);
+  animation: vt-reveal 0.45s var(--ease-out);
 }
 
 @keyframes vt-reveal {
@@ -355,17 +140,13 @@
     animation: none;
   }
 
-  /* 列表入场退化为整体淡入：交错本身没有信息量 */
   .asset-grid.is-entering > .tile,
   .page-head > *,
   .page-head ~ .toolbar {
     animation: none;
   }
 
-  /*
-   * base.css 把动画时长压到了 0.01ms，但延迟没动——backwards 填充的元素
-   * 会按延迟顺序「逐个瞬现」，比不播还难看。延迟必须一起归零。
-   */
+  /* base.css 只压了时长没压延迟，backwards 元素会按延迟逐个瞬现 */
   *,
   *::before,
   *::after {

@@ -521,21 +521,22 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-card);
   text-align: center;
   cursor: pointer;
   overflow: hidden;
   transition:
-    border-color var(--dur-fast) ease,
-    background var(--dur-fast) ease,
-    translate var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) ease;
+    border-color 0.25s ease,
+    background 0.25s ease,
+    translate 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out);
 }
 
 .tile:hover {
   border-color: var(--border-strong);
   background: var(--surface);
-  translate: 0 -1px;
-  box-shadow: var(--shadow-sm);
+  translate: 0 -3px;
+  box-shadow: var(--shadow-card-hover);
 }
 
 .tile[aria-pressed='true'] {

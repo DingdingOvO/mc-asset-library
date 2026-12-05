@@ -93,7 +93,7 @@ src/
 | 详情 | `<Dialog>` + `.modal__view` / `.modal__side` | 自己写遮罩、Esc、滚动锁 |
 | 查询参数 | `useQueryParam()` | 每页复制一份 `updateQuery` |
 | 空 / 加载 / 出错 | `<EmptyState>` / `<LoadingState>` / `<ErrorState>` | 一行灰字 |
-| 入场交错 / 弹簧反馈 | `<AssetGrid resetKey>`（列表）+ `motion.css` 里的 `.page-head` / `.btn` / `.tile` 等既有规则 | 给卡片单独写 `animation`，或对滚动中新挂载的卡片播入场 |
+| 入场交错 / 悬停浮起 / 克制反馈 | `<AssetGrid resetKey>`（列表）+ `motion.css` 入场与按压规则 + `tokens.css` 的 `--shadow-card*` | 给卡片单独写 `animation`、悬停光晕 / 箭头 / 图标放大这类装饰 |
 
 ### 这次重构修掉的问题
 
@@ -413,29 +413,27 @@ extrude.ts   颜色全部写进顶点色，CPU 预览、GPU 导出、GLB 文件�
 
 ### 动效参考了什么
 
-界面动效集中在 `src/styles/motion.css` 一层，分三类，都要遵守一条底线：**只动 `transform` / `opacity` / `clip-path`**。
-列表页同时有几十张卡片，`width` / `top` 一进 transition 就是每帧重排。
+动效走的是「克制但精致」：细节做到位，但不加抢眼的装饰。分三类：
 
 | 类别 | 用在哪 | 曲线 |
 |---|---|---|
-| 入场（交错） | 页头按「面包屑 → 标题 → 说明」依次出现；首页六个入口、九宫格、素材片段各按 40–45ms 一张；列表卡片按序号 28ms 一张、封顶 16 张 | `--ease-out`（不过冲） |
-| 反馈（弹簧） | 按钮按下缩小、松手回弹；卡片悬停抬起 + 缩略图放大；chip / 页签选中弹一下；开关滑块过冲；弹窗入场带一点过冲 | `--ease-spring`（过冲约 12%）/ `--ease-spring-soft`（约 5%） |
+| 入场（交错） | 页头按「面包屑 → 标题 → 说明」30ms 依次出现；首页六个入口 30ms 一张；列表卡片 18ms 一张、封顶 10 张。位移只有 6–8px | `--ease-out` |
+| 悬停（质感） | 卡片悬停轻轻上浮 2–3px，配一层弥散的中性投影（`--shadow-card-hover`）；0.25s 过渡。只动 `translate` 和 `box-shadow`，不做彩色光晕 | `--ease-out` |
+| 反馈（弹簧） | 按钮按下的轻微缩小（`--ease-spring-soft`）和开关滑块的过冲（`--ease-spring`）；弹窗 0.28s 淡入上移，不过冲 | 弹簧曲线 |
 | 主题切换 | 从主题按钮位置圆形扩散揭幕（View Transitions API），不支持时退回直接切换 | `--ease-out` |
 
-弹簧曲线用 CSS `linear()` 写：阻尼振子 `1 − e^(−kt)·cos(ωt)` 采 11 个点。参照的是 **EaseGUI 那类 GUI 缓动 mod**——元素出现/切换时先冲过目标再回弹；
-`cubic-bezier` 表达不了过冲。它只用在短位移和小尺寸缩放上，大面积元素过冲到 1.05 会晃眼。
-使用处要先写一条带 `--ease-out` 的 `transition` 兜底，再用 `transition-timing-function` 覆盖——
+刻意不加的：悬停光晕、图标放大变色、选中弹跳、冒出来的箭头。层级靠边框、背景和那层柔和投影已经够表达，再叠装饰就吵了。悬停投影是**中性灰的弥散阴影**（两层叠加让它浮起来），不是发光的彩色 halo——后者就是用户说的"光晕"。
+
+弹簧曲线用 CSS `linear()` 写：阻尼振子 `1 − e^(−kt)·cos(ωt)` 采 11 个点。参照的是 **EaseGUI 那类 GUI 缓动 mod**——
+`cubic-bezier` 表达不了过冲。使用处要先写一条带 `--ease-out` 的 `transition` 兜底，再用 `transition-timing-function` 覆盖——
 不支持 `linear()` 的浏览器会把整条声明丢掉。
 
 两条约束：
 
-- **列表交错只在 `.asset-grid.is-entering` 期间生效。** `AssetGrid` 在网格第一次出现卡片 100ms 后加上这个类、1.2 秒后摘掉；
-  虚拟滚动每滚一行都挂载新卡片，要是每张都播入场，往下滚时整屏都在闪。`resetKey`（搜索词 / 分类）变化时会重新开一次窗口，
-  等 100ms 是为了让连续敲字只在停下来那一次重播。
+- **列表交错只在 `.asset-grid.is-entering` 期间生效。** 虚拟滚动每滚一行都挂载新卡片，逐张播入场会让整屏闪；
+  这个窗口约 1.2 秒，`resetKey`（搜索词 / 分类）变化时会重开，等 100ms 是为了让连续敲字只在停下来那一次重播。
 - **入场动画只用 `backwards` 填充。** `both` 会在动画结束后把 identity transform 留在元素上，
-  sticky 工具栏和里面的 fixed 浮层的包含块都会被改掉。
-
-`prefers-reduced-motion: reduce` 下全部关掉：时长归零的同时**延迟也归零**，否则 `backwards` 填充的元素会按延迟顺序逐个瞬现。
+  sticky 工具栏和 fixed 浮层的包含块都会被改掉。`prefers-reduced-motion: reduce` 下时长和**延迟**都归零。
 
 ### 放大之后为什么还是锐的
 

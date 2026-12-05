@@ -57,20 +57,14 @@
   background: var(--surface);
   box-shadow: var(--shadow-lg);
   rotate: -4deg;
-  transition: rotate 0.5s var(--ease-out);
-  transition-timing-function: var(--ease-spring-soft);
-  animation: pop-in 0.7s var(--ease-out) 160ms backwards;
-  animation-timing-function: var(--ease-spring);
+  transition: rotate 260ms ease;
+  animation: rise-in 0.5s var(--ease-out) 160ms backwards;
 }
 
 .hero__collage:hover {
   rotate: -1.5deg;
 }
 
-/*
- * 每格依次弹入；悬停时按同一顺序波浪式抬起。
- * --i 由 Home.tsx 写在每张图上。
- */
 .hero__collage img {
   display: block;
   width: 100%;
@@ -78,19 +72,6 @@
   border-radius: var(--radius-sm);
   image-rendering: pixelated;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%);
-  animation: pop-in 0.6s var(--ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms + 220ms);
-  animation-timing-function: var(--ease-spring);
-  transition:
-    translate 0.5s var(--ease-out),
-    scale 0.5s var(--ease-out);
-  transition-timing-function: var(--ease-spring-soft), var(--ease-spring-soft);
-  transition-delay: calc(var(--i, 0) * 18ms);
-}
-
-.hero__collage:hover img {
-  translate: 0 -4px;
-  scale: 1.04;
 }
 
 .hero__eyebrow {
@@ -180,52 +161,26 @@
 }
 
 .entry {
-  position: relative;
   display: flex;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-card);
   transition:
-    border-color var(--dur-fast) ease,
-    background var(--dur-fast) ease,
-    translate 0.45s var(--ease-out),
-    box-shadow 0.25s ease;
-  transition-timing-function: ease, ease, var(--ease-spring-soft), ease;
+    border-color 0.25s ease,
+    background 0.25s ease,
+    translate 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out);
 }
 
-/* 右下角的箭头：悬停时从左滑入 */
-.entry::after {
-  content: '→';
-  position: absolute;
-  right: var(--space-4);
-  bottom: var(--space-3);
-  color: var(--accent);
-  font-size: var(--text-md);
-  opacity: 0;
-  translate: -8px 0;
-  transition:
-    opacity var(--dur-fast) ease,
-    translate 0.4s var(--ease-out);
-  transition-timing-function: ease, var(--ease-spring);
-}
-
+/* 悬停：轻轻浮起，投影随之弥散加深。没有光晕、箭头或图标放大。 */
 .entry:hover {
-  border-color: var(--accent-border);
+  border-color: var(--border-strong);
   background: var(--surface);
   translate: 0 -3px;
-  box-shadow: var(--shadow-md);
-}
-
-.entry:hover::after {
-  opacity: 1;
-  translate: 0 0;
-}
-
-.entry:active {
-  translate: 0 -1px;
-  scale: 0.99;
+  box-shadow: var(--shadow-card-hover);
 }
 
 .entry__icon {
@@ -237,17 +192,6 @@
   border-radius: var(--radius-md);
   background: var(--accent-muted);
   color: var(--accent);
-  transition:
-    scale 0.5s var(--ease-out),
-    background var(--dur-fast) ease,
-    color var(--dur-fast) ease;
-  transition-timing-function: var(--ease-spring), ease, ease;
-}
-
-.entry:hover .entry__icon {
-  scale: 1.12;
-  background: var(--accent);
-  color: var(--accent-contrast);
 }
 
 .entry__body {
@@ -311,23 +255,19 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: var(--shadow-card);
   transition:
-    border-color var(--dur-fast) ease,
-    background var(--dur-fast) ease,
-    translate 0.45s var(--ease-out),
-    box-shadow 0.25s ease;
-  transition-timing-function: ease, ease, var(--ease-spring-soft), ease;
+    border-color 0.25s ease,
+    background 0.25s ease,
+    translate 0.25s var(--ease-out),
+    box-shadow 0.25s var(--ease-out);
 }
 
 .clip:hover {
   border-color: var(--border-strong);
   background: var(--surface);
   translate: 0 -2px;
-  box-shadow: var(--shadow-sm);
-}
-
-.clip:active {
-  scale: 0.98;
+  box-shadow: var(--shadow-card-hover);
 }
 
 .clip__icon {
@@ -339,17 +279,6 @@
   border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text-muted);
-  transition:
-    scale 0.5s var(--ease-out),
-    background var(--dur-fast) ease,
-    color var(--dur-fast) ease;
-  transition-timing-function: var(--ease-spring), ease, ease;
-}
-
-.clip:hover .clip__icon {
-  scale: 1.12;
-  background: var(--accent-muted);
-  color: var(--accent);
 }
 
 .clip__body {
@@ -446,81 +375,27 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 交错入场 ---------- */
+/* ---------- 交错入场（只做很轻的淡入上移） ---------- */
 
-/* 六个入口两行三列：按 40ms 一张依次出现，封顶 6 张 */
 .entries > *,
 .clips__title,
 .clips__grid > *,
 .more {
-  animation: rise-in 0.55s var(--ease-out) backwards;
+  animation: rise-in 0.4s var(--ease-out) backwards;
 }
 
-.entries > :nth-child(1) {
-  animation-delay: 60ms;
-}
+.entries > :nth-child(1) { animation-delay: 0ms; }
+.entries > :nth-child(2) { animation-delay: 30ms; }
+.entries > :nth-child(3) { animation-delay: 60ms; }
+.entries > :nth-child(4) { animation-delay: 90ms; }
+.entries > :nth-child(5) { animation-delay: 120ms; }
+.entries > :nth-child(6) { animation-delay: 150ms; }
 
-.entries > :nth-child(2) {
-  animation-delay: 100ms;
-}
-
-.entries > :nth-child(3) {
-  animation-delay: 140ms;
-}
-
-.entries > :nth-child(4) {
-  animation-delay: 180ms;
-}
-
-.entries > :nth-child(5) {
-  animation-delay: 220ms;
-}
-
-.entries > :nth-child(6) {
-  animation-delay: 260ms;
-}
-
-.clips__title {
-  animation-delay: 300ms;
-}
-
-.clips__grid > :nth-child(1) {
-  animation-delay: 330ms;
-}
-
-.clips__grid > :nth-child(2) {
-  animation-delay: 370ms;
-}
-
-.clips__grid > :nth-child(3) {
-  animation-delay: 410ms;
-}
-
-.more {
-  animation-delay: 420ms;
-}
-
-/* 折叠区展开时里面的条目依次淡入 */
-.more[open] .more__item {
-  animation: rise-in 0.35s var(--ease-out) backwards;
-}
-
-.more[open] .more__item:nth-child(n + 1) {
-  animation-delay: 0ms;
-}
-
-.more[open] .more__item:nth-child(n + 9) {
-  animation-delay: 30ms;
-}
-
-.more[open] .more__item:nth-child(n + 17) {
-  animation-delay: 60ms;
-}
-
-/* 统计数字：滚动时保持等宽，末位不会左右抖 */
-.stats dd .countup {
-  font-variant-numeric: tabular-nums;
-}
+.clips__title { animation-delay: 180ms; }
+.clips__grid > :nth-child(1) { animation-delay: 200ms; }
+.clips__grid > :nth-child(2) { animation-delay: 220ms; }
+.clips__grid > :nth-child(3) { animation-delay: 240ms; }
+.more { animation-delay: 260ms; }
 
 @media (max-width: 1100px) {
   .entries {
