@@ -818,6 +818,32 @@
   min-height: min(440px, 62vh);
 }
 
+/* 预览画布容器。
+ *
+ * @constraint 必须有 `touch-action: none`：缺了它，手机上落在画布上的拖动会被
+ *      浏览器判成"滚动页面"，pointermove 只派发一两次就转成滚动，模型纹丝不动，
+ *      页面倒是滚走了。桌面端看不出问题，移动端就是"拖不动"。
+ */
+.thumb {
+  display: block;
+  touch-action: none;
+}
+
+.thumb--interactive {
+  cursor: grab;
+}
+
+.thumb--interactive:active {
+  cursor: grabbing;
+}
+
+/* 平面物品不给拖动旋转，光标别暗示"能抓" */
+.thumb--static,
+.thumb--static:active {
+  cursor: default;
+}
+
+
 .modal__view {
   position: relative;
   display: grid;

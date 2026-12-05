@@ -1082,7 +1082,7 @@ export function ModelView({
   return (
     <div
       ref={holderRef}
-      className={`thumb${fill ? ' thumb--fill' : ''}${interactive ? ' thumb--interactive' : ''}${className ? ` ${className}` : ''}`}
+      className={`thumb${fill ? ' thumb--fill' : ''}${interactive ? ' thumb--interactive' : ''}${interactive && !dragRotate ? ' thumb--static' : ''}${className ? ` ${className}` : ''}`}
       style={fill ? undefined : { width: cssW, height: cssH }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
