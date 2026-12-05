@@ -258,6 +258,12 @@ export function ModelModal({
               fill
               interactive
               animated
+              /*
+                @constraint 平面物品不给拖动旋转：它只有 1 像素厚，转到侧面是一条
+                被拉伸的边缘列，看起来像渲染坏了。游戏里物品也从来不在转台上，
+                它就是物品栏里那张正对的图标。缩放与复位照常可用。
+              */
+              dragRotate={!flat}
               speed={speed}
               view={view}
               pivot={pivot ?? undefined}
@@ -294,11 +300,15 @@ export function ModelModal({
                   <span className="modal__kind">
                     贴图动画 · {blockAnim!.steps} 步 · {blockAnim!.frametime} tick/帧
                   </span>
+                ) : flat ? (
+                  <span className="modal__kind">物品图标 · 与物品栏同一视角</span>
                 ) : (
                   <span className="modal__kind">静态模型 · 转台预览</span>
                 )}
               </div>
-              <span className="modal__hint">拖动旋转 · 滚轮缩放 · 双击复位</span>
+              <span className="modal__hint">
+                {flat ? '滚轮缩放 · 双击复位' : '拖动旋转 · 滚轮缩放 · 双击复位'}
+              </span>
             </div>
           )}
         </div>
@@ -395,46 +405,54 @@ export function ModelModal({
                   />
                   <b>{Math.round(view.zoom * 100)}%</b>
                 </label>
-                <label className="viewctl__row">
-                  <span>光照</span>
-                  <input
-                    type="range"
-                    min={60}
-                    max={145}
-                    step={5}
-                    value={Math.round(view.light * 100)}
-                    onChange={(event) => setView({ ...view, light: Number(event.target.value) / 100 })}
-                  />
-                  <b>{Math.round(view.light * 100)}%</b>
-                </label>
                 {/**
-                  * @why 质感和机位分开放：视角决定导出构图，质感是观感修饰，
-                  *      共用一组滑杆会让人以为描边会影响导出尺寸。
+                  * @why 质感与机位分开、且默认收起：这一栏里已经有键值表、状态、
+                  *      音效、导出四块，六个滑杆平铺会把「俯仰/水平/缩放」这三个
+                  *      真正影响构图的控件挤到要滚动才能看见。收起不是删功能，
+                  *      展开后一个不少。
                   */}
-                <label className="viewctl__row">
-                  <span>动态模糊</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={Math.round(view.blur * 100)}
-                    onChange={(event) => setView({ ...view, blur: Number(event.target.value) / 100 })}
-                  />
-                  <b>{Math.round(view.blur * 100)}%</b>
-                </label>
-                <label className="viewctl__row">
-                  <span>描边</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={Math.round(view.outline * 100)}
-                    onChange={(event) => setView({ ...view, outline: Number(event.target.value) / 100 })}
-                  />
-                  <b>{Math.round(view.outline * 100)}%</b>
-                </label>
+                <details className="viewctl__more">
+                  <summary>
+                    <span>质感</span>
+                    <span className="dl__note">光照 · 动态模糊 · 描边</span>
+                  </summary>
+                  <label className="viewctl__row">
+                    <span>光照</span>
+                    <input
+                      type="range"
+                      min={60}
+                      max={145}
+                      step={5}
+                      value={Math.round(view.light * 100)}
+                      onChange={(event) => setView({ ...view, light: Number(event.target.value) / 100 })}
+                    />
+                    <b>{Math.round(view.light * 100)}%</b>
+                  </label>
+                  <label className="viewctl__row">
+                    <span>动态模糊</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(view.blur * 100)}
+                      onChange={(event) => setView({ ...view, blur: Number(event.target.value) / 100 })}
+                    />
+                    <b>{Math.round(view.blur * 100)}%</b>
+                  </label>
+                  <label className="viewctl__row">
+                    <span>描边</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(view.outline * 100)}
+                      onChange={(event) => setView({ ...view, outline: Number(event.target.value) / 100 })}
+                    />
+                    <b>{Math.round(view.outline * 100)}%</b>
+                  </label>
+                </details>
                 <button
                   type="button"
                   className="chip chip--ghost"
@@ -471,8 +489,10 @@ export function ModelModal({
               outline={view.outline}
               pivot={pivot ?? undefined}
               fit={subject?.kind === 'entity' ? 'auto' : 'block'}
-              display={subject?.kind === 'block' ? (subject.display ?? null) : null}
-              shadow={subject?.kind === 'entity' ? 1 : 0.55}
+              flat={flat}
+              spin={!flat}
+              display={subject?.kind === 'block' && !flat ? (subject.display ?? null) : null}
+              shadow={subject?.kind === 'entity' ? 1 : flat ? 0 : 0.55}
               animated={Boolean(animated) || blockAnimated}
               animKind={animated ? 'entity' : blockAnimated ? 'texture' : 'spin'}
               cycle={cycle}

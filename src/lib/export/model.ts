@@ -71,10 +71,19 @@ export interface ModelSubject {
   outline: number
   fit: 'block' | 'auto'
   display: DisplayTransform | null
+  /** 平面物品：走 ITEMS_FLAT 那组光，正面满亮（见 itemShade） */
+  flat?: boolean
   pivot?: [number, number, number]
   shadow: number
   /** 内容本身是否在动。false 时才做转台 */
   animated: boolean
+  /**
+   * 是否允许转台。平面物品传 false。
+   * @why 它们是"物品栏图标"，只有 1 像素厚：转到 45° 就窄成一条，转到 90°
+   *      完全消失。预览里已经关掉了拖动旋转，导出却还在转一圈，用户导出的
+   *      PNG 里就是一张侧过来的纸——和屏幕上看到的完全不是一回事。
+   */
+  spin?: boolean
   animKind: 'entity' | 'texture' | 'spin'
   /** 内容自身的循环周期（秒），用于让首尾帧对齐 */
   cycle: number | null
@@ -108,7 +117,8 @@ export function stretchOf(subject: ModelSubject): number {
 
 /** 转台：整个 duration 正好转一圈，首尾角度相同才能无缝循环 */
 function spinAt(subject: ModelSubject, t: number): number {
-  return subject.animated ? subject.rotY : subject.rotY + (t / subject.duration) * 360
+  if (subject.animated || subject.spin === false) return subject.rotY
+  return subject.rotY + (t / subject.duration) * 360
 }
 
 /**
@@ -162,6 +172,7 @@ function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, p
     outline: subject.outline,
     fit: subject.fit,
     display: subject.display,
+    shading: subject.flat ? 'flat' : 'block',
     pivot: subject.pivot,
     version: subject.version,
     supersample: SUPERSAMPLE,

@@ -113,6 +113,13 @@ export interface ProjectOptions {
   light?: number
   /** 钉死的取景框；不传就按当前帧现算（列表缩略图这种单帧场景） */
   frame?: FrameBounds | null
+  /**
+   * 着色路径。
+   * @constraint 平面物品必须走 `flat`：它的法线只有 ±z，套立体物品那组斜光
+   *      会整片压暗（白纸变深灰）。这一项同时喂给 CPU 光栅与 GPU 顶点色，
+   *      两条路径共用一份判定，换后端时亮度不会跳。
+   */
+  shading?: 'block' | 'flat' | 'entity'
 }
 
 /** 相机空间包围盒，用于把多帧拼成一个固定取景框 */
@@ -138,8 +145,17 @@ export const DEFAULT_ROTATION: [number, number, number] = [30, 225, 0]
  */
 export const ENTITY_ROTATION: [number, number, number] = [16, 200, 0]
 
-/** 平面物品的正视角：正对相机，只俯 10° 让 1 像素的厚度露出来 */
-export const FLAT_ROTATION: [number, number, number] = [10, 0, 0]
+/**
+ * 平面物品的正视角：正对相机、不缩放。
+ *
+ * @constraint 必须是 0/0 而不是「俯 10° 露厚度」：`builtin/generated` 在游戏里
+ *      的 `display.gui` 就是恒等变换（物品栏里的纸、苹果、剑都是正对图标）。
+ *      给 10° 俯角，薄片的上下边会被压出半像素阶梯，加上 0.625 的槽位缩放，
+ *      整件物品看起来"又小又扁"，和物品栏里的观感对不上。
+ * @constraint 取景也不能套 `display.gui.scale`（0.625）：那个数是给 16×16
+ *      的 GUI 槽位用的，详情页按整格取景时套上去等于凭空缩小 37.5%。
+ */
+export const FLAT_ROTATION: [number, number, number] = [0, 0, 0]
 
 /** 轴对齐包围盒（模型单位，y 向上） */
 export interface Bounds {
@@ -402,7 +418,7 @@ export function projectFaces(faces: Face3D[], options: ProjectOptions): ProjectR
     // @why 用 itemShade 而不是六面档位表：原版 GUI 物品是逐顶点点积，
     //      斜踏面 / 铁轨 / 旗帜拿到的也是连续值，查表会把 45° 的面并到最近的
     //      正交方向，斜面和相邻正视面糊成一片。
-    const light = face.unlit ? 1 : (face.shade ? itemShade(normal) : 1) * gain
+    const light = face.unlit ? 1 : (face.shade ? itemShade(normal, options.shading === 'flat') : 1) * gain
 
     // @constraint 纹理没就绪时用 1 像素占位而不是跳过：跳过会让整个面消失，
     //              用户看到的是"模型缺了一块"
@@ -645,12 +661,12 @@ export interface SceneOptions extends ProjectOptions {
    */
   gpuKey?: string
   /**
-   * 着色路径。
-   * @constraint 实体必须和方块分开。方块的方向亮度是六档常量、烘焙进顶点色；
-   *      实体是两束方向光按法线做点积。混用会让其中一种失去立体感——
-   *      方块变成一片平色，或者实体变成一块块硬边。
+   * @constraint 实体必须和方块分开。方块的方向亮度是逐顶点 `mix_light`、
+   *      烘焙进顶点色；实体是两束世界方向光按法线做点积。混用会让其中一种
+   *      失去立体感——方块变成一片平色，或者实体变成一块块硬边。
+   *      `flat` 是方块路径的变体，只换光照方案（见 ProjectOptions.shading）。
    */
-  shading?: 'block' | 'entity'
+  shading?: 'block' | 'flat' | 'entity'
   /**
    * 固定的阴影落点。
    * @why 阴影跟着当帧包围盒走，抬腿、扇翅膀都会让影子忽宽忽窄、上下跳；

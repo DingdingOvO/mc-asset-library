@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { BakedFace } from '@/lib/blockmodels'
 import type { Poser } from '@/lib/anim'
 import type { EntityLayer, Rig } from '@/lib/entityRig'
@@ -108,6 +108,14 @@ interface ModelViewProps {
   /** 铺满父容器（绝对定位），用于棋盘格已经铺满的详情页 */
   fill?: boolean
   interactive?: boolean
+  /**
+   * 拖动是否改视角。
+   * @constraint 平面物品（`flat`）要关掉：它们只有 1 像素厚，转过去看到的是
+   *      一条被拉伸的边缘像素——不像"从侧面看纸"，像渲染坏了。
+   *      游戏里物品也从来不是转台，它就在物品栏里正对着你。
+   *      关掉的只是"拖动"，滚轮缩放、双击复位、视角滑杆照旧可用。
+   */
+  dragRotate?: boolean
   /** 播放动作（仅实体有效） */
   animated?: boolean
   /** 运动强度，0 是站立 */
@@ -157,6 +165,13 @@ export function subjectPivot(
 /** 缩放范围：小于 0.4 模型缩成一粒，大于 3 只剩几个像素的贴图 */
 const ZOOM_MIN = 0.4
 const ZOOM_MAX = 3
+
+/**
+ * 拖动期间的画布分辨率倍率。
+ * @why 0.7 线性 = 0.49 倍像素，软件光栅化直接少一半工作量；再低（0.5 以下）
+ *      边缘会明显发虚，手指停下的一瞬间"由糊变清"会很跳。
+ */
+const MOTION_SCALE = 0.7
 
 /**
  * 拖动中向父组件回报的最小间隔（毫秒）。
@@ -215,6 +230,7 @@ export function ModelView({
   height,
   fill = false,
   interactive = false,
+  dragRotate = true,
   animated = false,
   speed = 1,
   view = null,
@@ -234,12 +250,14 @@ export function ModelView({
    * 全站按 225 画，栅栏就成了一根柱子、贴墙的牌子成了正面照——
    * 这不是渲染器的问题，是根本没用模型的摆放声明。
    *
-   * @constraint 平面物品（`isFlat`）必须排除在外：它们要正对相机，
-   *      套上 30/225 会被压成一条线，`FLAT_ROTATION` 就是为它们准备的。
+   * @constraint 平面物品（`isFlat`）必须排除在外：打包时 `builtin/generated`
+   *      被补上了方块那套 `[30,225,0] + 0.625`，那是给 16×16 GUI 槽位的，
+   *      详情页套上去就是"斜着 + 缩小 37.5%"，正是用户说的"又扁又小"。
+   *      平面物品的 display 一律按恒等处理（见 FLAT_ROTATION 的注释）。
    */
-  const blockRotation = !isFlat && subject.kind === 'block' ? subject.display?.rotation : null
-  const baseRx = blockRotation?.[0] ?? base[0]
-  const baseRy = blockRotation?.[1] ?? base[1]
+  const display = subject.kind === 'block' && !isFlat ? (subject.display ?? null) : null
+  const baseRx = isFlat ? FLAT_ROTATION[0] : (display?.rotation?.[0] ?? base[0])
+  const baseRy = isFlat ? FLAT_ROTATION[1] : (display?.rotation?.[1] ?? base[1])
 
   /**
    * 角度状态放在 ref 里而不是 state。
@@ -268,7 +286,11 @@ export function ModelView({
   /** 时间轴自己累计，不随循环重建归零 */
   const clock = useRef(0)
   /** 自适应画质：帧时间超标就降超采样，省得高 DPR 屏卡成幻灯片 */
-  const quality = useRef({ ss: 1.5, avg: 0, frames: 0 })
+  const quality = useRef({ ss: 1.25, avg: 0, frames: 0 })
+  /** 当前是否处于"降采样保跟手"状态（拖动、惯性、滑行） */
+  const lowRes = useRef(false)
+  /** 停手之后累计的静置时长（秒） */
+  const idleFor = useRef(0)
   /**
    * 下一帧是否清空动态模糊的历史。
    * @constraint 换对象必须清：拖尾缓冲是模块级单例，不清就会把上一只
@@ -317,6 +339,36 @@ export function ModelView({
   }
 
   /**
+   * 铺满模式必须量自己，不能沿用父组件传的 size/height。
+   *
+   * @why `fill` 的画布是 `width/height: 100%`，真实尺寸由 CSS 决定；而父组件
+   *      量的是包住画布和底栏的那一层（`.modal__view`）。两者差着一条底栏，
+   *      位图因此比显示区域高十几个百分点，浏览器按非等比拉伸塞回去——
+   *      表现就是模型被压扁，而且换一个页面扁的程度还不一样。
+   * @constraint 观察 holder 自身而不是 canvas：canvas 的宽高由我们写，
+   *      观察它会在"改属性 → 触发观察 → 再改"里自激。
+   */
+  const [autoBox, setAutoBox] = useState<{ w: number; h: number } | null>(null)
+  useEffect(() => {
+    if (!fill) return
+    const node = holderRef.current
+    if (!node) return
+    const measure = () => {
+      const w = node.clientWidth
+      const h = node.clientHeight
+      if (w < 1 || h < 1) return
+      setAutoBox((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [fill])
+
+  const cssW = fill ? (autoBox?.w ?? size) : size
+  const cssH = fill ? (autoBox?.h ?? height ?? size) : (height ?? size)
+
+  /**
    * 详情页上限压到 2.5。
    * @why 详情页的画布边长是缩略图的四到六倍，像素量是平方关系：320px 的画布在
    *      DPR 3 下是 1008² ≈ 100 万像素，软件光栅化一帧要几百毫秒，拖动直接变
@@ -324,21 +376,42 @@ export function ModelView({
    *      2.5 倍在 320px 画布上相当于 800px 物理像素，肉眼已经看不出与 3 倍的区别。
    */
   const dpr = useDpr(interactive ? 2.5 : DPR_MAX)
-  const cssH = height ?? size
-  const grow = interactive ? 1.05 : 1
-  const rawW = size * dpr * grow
-  const rawH = cssH * dpr * grow
+  /**
+   * @constraint 位图必须与 CSS 尺寸严格相等，不要再乘一个 1.05 的"保险"。
+   *      上一版靠"画大 5% 让浏览器缩回去"来抗锯齿，代价是合成器每帧都要
+   *      做一次全画布重采样——画布越大这笔钱越贵，而且因为位图比显示区域大，
+   *      `ResizeObserver` 量到的尺寸和位图尺寸还会对不上，模型被非等比压扁。
+   *      抗锯齿交给 `rasterize` 的 supersample（它在内部放大再缩回），
+   *      位图只负责 1:1 落在屏幕上。
+   */
+  const rawW = cssW * dpr
+  const rawH = cssH * dpr
   /**
    * 像素预算。
    *
    * @constraint 详情页的画布铺满整块棋盘格之后，像素量按面积涨：430×850 的
    *      面板在 DPR 3 下是 360 万像素，软件光栅化一帧要几百毫秒。
    *      超过预算就等比降分辨率——宁可略软，也不能拖动变幻灯片。
+   * @constraint 交互页的预算从 2.6M 压到 1.6M：铺满之后 738×675 的画布在
+   *      DPR 2 下就是这个量级，而光栅化是纯 CPU 的逐像素循环。1.6M 是
+   *      "静态看清晰、拖动还能跑"的分界，再高就是拿手感换不出来的锐度。
    */
-  const budget = interactive ? 2_600_000 : 800_000
+  const budget = interactive ? 1_600_000 : 800_000
   const shrink = Math.min(1, Math.sqrt(budget / (rawW * rawH)))
-  const pixels = Math.max(1, Math.round(rawW * shrink))
-  const pixelsH = Math.max(1, Math.round(rawH * shrink))
+  /**
+   * 交互期分辨率倍率：拖动/惯性期间降到 0.7，停手 200ms 后恢复。
+   *
+   * @why 软件光栅化的成本是像素数的一次函数，0.7 倍线性就是 0.49 倍像素。
+   *      这是所有 3D 工具的通行做法——手指在动的时候人眼分辨不出锐度，
+   *      停下来的那一刻才需要全分辨率。不降这一档，详情页在 8fps 上下，
+   *      拖动看起来"跟不上手指"，比糊一点难受得多。
+   * @constraint 必须走 state 改 canvas 位图尺寸，不能只改超采样：超采样降的是
+   *      内部缓冲，最后仍要写满整张位图，固定开销（putImageData + 合成）
+   *      一点没省，而它在大画布上占了三分之一。
+   */
+  const [motionScale, setMotionScale] = useState(1)
+  const pixels = Math.max(1, Math.round(rawW * shrink * motionScale))
+  const pixelsH = Math.max(1, Math.round(rawH * shrink * motionScale))
 
   /**
    * 缩略图的超采样倍数。
@@ -496,7 +569,7 @@ export function ModelView({
       } else if (staticFaces) {
         measureFaces(
           staticFaces,
-          { rotX: baseRx, rotY: baseRy + turn, display: subject.display, pivot },
+          { rotX: baseRx, rotY: baseRy + turn, display, pivot },
           cam,
         )
       }
@@ -508,9 +581,9 @@ export function ModelView({
      *      某个点甩，用户说的"中心点很怪"就是这里。
      *      带 display 位移的方块把位移量补上即可——那段位移与旋转无关。
      */
-    const shift = subject.kind === 'block' ? subject.display?.translation : null
+    const shift = subject.kind === 'block' ? display?.translation : null
     return frameAroundPivot(cam, shift ? [shift[0]! / 16, shift[1]! / 16] : undefined)
-  }, [subject, speed, baseRx, baseRy, pivot, staticFaces, interactive, animated])
+  }, [subject, speed, baseRx, baseRy, pivot, staticFaces, interactive, animated, display])
 
   /**
    * @constraint 缩放、光照、运动强度都是父组件直接给的量，渲染循环不依赖它们，
@@ -519,6 +592,15 @@ export function ModelView({
   useEffect(() => {
     dirty.current = true
   }, [view?.zoom, view?.light, view?.blur, view?.outline, speed])
+
+  /**
+   * @constraint 改 canvas.width/height 会清空整张位图，必须补一帧：
+   *      拖动刚开始降采样、松手恢复高清，这两次尺寸变化不重绘的话，
+   *      画布会空白到下一次指针移动才恢复——看起来像渲染器崩了。
+   */
+  useEffect(() => {
+    dirty.current = true
+  }, [pixels, pixelsH])
 
   // 换模型：枢轴与机位一起回默认
   useEffect(() => {
@@ -583,6 +665,14 @@ export function ModelView({
       const liveSpeed = speedLive.current
       const elapsed = clock.current
       /**
+       * @constraint 位图尺寸每帧从 canvas 现读，不从闭包里拿 props。
+       *      拖动时的降采样会改 canvas 的 width/height，而重建整个渲染循环
+       *      （effect 依赖里带尺寸）会把动画相位、拖尾缓冲、指针轨迹全部归零，
+       *      表现就是"一停一顿"。尺寸只影响这一帧画多大，不影响循环的生命周期。
+       */
+      const outW = canvas.width
+      const outH = canvas.height
+      /**
        * @constraint 只有非交互预览走缓存。详情页的机位每一帧都可能被拖动，
        *      缓存等于每一帧都写一张新图，纯浪费。
        */
@@ -601,12 +691,12 @@ export function ModelView({
        */
       const cacheKey = interactive || blockAnim || animatedLive.current
         ? null
-        : `t|${geometryKey}|${textureKey}|${pixels}x${pixelsH}|${Math.round(spin.current.rx)}|${Math.round(spin.current.ry)}|${Math.round((live?.light ?? 1) * 100)}|${Math.round((live?.zoom ?? 1) * 100)}`
+        : `t|${geometryKey}|${textureKey}|${outW}x${outH}|${Math.round(spin.current.rx)}|${Math.round(spin.current.ry)}|${Math.round((live?.light ?? 1) * 100)}|${Math.round((live?.zoom ?? 1) * 100)}`
       if (cacheKey) {
         const hit = thumbCache.get(cacheKey)
         if (hit) {
           ctx.setTransform(1, 0, 0, 1, 0, 0)
-          ctx.clearRect(0, 0, pixels, pixelsH)
+          ctx.clearRect(0, 0, outW, outH)
           ctx.drawImage(hit, 0, 0)
           return
         }
@@ -657,24 +747,29 @@ export function ModelView({
             : `${geometryKey}|${textureKey}`
       drawScene(ctx, {
         faces,
-        size: pixels,
-        height: pixelsH,
+        size: outW,
+        height: outH,
         rotX: spin.current.rx,
         rotY: spin.current.ry,
         fit: subject.kind === 'entity' ? 'auto' : 'block',
-        display: subject.kind === 'block' ? (subject.display ?? null) : null,
+        display: subject.kind === 'block' ? display : null,
         version,
-        supersample: interactive ? quality.current.ss : restSupersample,
+        supersample: interactive ? (lowRes.current ? 1 : quality.current.ss) : restSupersample,
         zoom: live?.zoom ?? 1,
         light: live?.light ?? 1,
         motionBlur: (live?.blur ?? 0) * activity.current,
         outline: live?.outline ?? 0,
         resetTrail: trailFresh.current,
-        shadow: subject.kind === 'entity' ? 1 : 0.55,
+        /**
+         * @constraint 平面物品不画地面阴影：它是"物品栏里的一张图标"，
+         *      脚下没有地面。画一条投影等于给贴纸加了底座，还会在下方
+         *      压出一道灰带（低分辨率时尤其明显）。
+         */
+        shadow: subject.kind === 'entity' ? 1 : isFlat ? 0 : 0.55,
         pivot,
         frame,
         gpuKey,
-        shading: subject.kind === 'entity' ? 'entity' : 'block',
+        shading: subject.kind === 'entity' ? 'entity' : isFlat ? 'flat' : 'block',
       })
 
       // 自适应：连续偏慢就降超采样，一直很快就不再降
@@ -729,6 +824,38 @@ export function ModelView({
       const target = Math.min(1, rate / 90 + anim * 0.7)
       // 上升快、回落慢：松手那一下的余韵不该立刻消失
       activity.current += (target - activity.current) * (target > activity.current ? 0.5 : 0.08)
+
+      /**
+       * 分辨率档位切换。
+       * @constraint 进入降采样必须立刻，退出要等 200ms：松手后马上恢复高清，
+       *      会把"最后一次惯性"截成一段模糊帧；而进入慢一帧，用户感知到的就是
+       *      "第一下拖动卡住"。
+       * @constraint 不能用 activity 判定退出：它为了动态模糊刻意回落得慢（0.8 秒），
+       *      拿它当判据等于手指停了快一秒还在低清。
+       */
+      if (interactive) {
+        /**
+         * @constraint 滑行的尾段不算"还在动"。惯性从 700°/s 衰减到肉眼看不出的
+         *      几十度要 0.7 秒，按 `orbitBusy` 一刀切的话，用户松手后要盯着
+         *      一张糊图将近一秒。低于 60°/s 时模型每帧只挪半度，这时候恢复
+         *      全分辨率没有任何观感损失，反而更快"变清楚"。
+         */
+        const fast =
+          state.mode === 'drag' || Math.abs(state.vry) > 60 || Math.abs(state.vrx) > 40
+        if (fast) {
+          idleFor.current = 0
+          if (!lowRes.current) {
+            lowRes.current = true
+            setMotionScale(MOTION_SCALE)
+          }
+        } else if (lowRes.current) {
+          idleFor.current += dt
+          if (idleFor.current > 0.12) {
+            lowRes.current = false
+            setMotionScale(1)
+          }
+        }
+      }
 
       if (dirty.current) {
         dirty.current = false
@@ -801,7 +928,7 @@ export function ModelView({
       observer?.disconnect()
       stopTicks?.()
     }
-  }, [subject, facesOf, blockAnim, textureKey, version, pixels, pixelsH, restSupersample, interactive, animated, onViewChange, frame, pivot])
+  }, [subject, facesOf, blockAnim, textureKey, version, restSupersample, interactive, animated, onViewChange, frame, pivot])
 
   /** 松手/停止时把最终角度交出去，别让导出面板拿着节流窗口内的旧值 */
   const flush = () => {
@@ -812,7 +939,7 @@ export function ModelView({
   }
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!interactive) return
+    if (!interactive || !dragRotate) return
     event.currentTarget.setPointerCapture(event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
 
@@ -956,7 +1083,7 @@ export function ModelView({
     <div
       ref={holderRef}
       className={`thumb${fill ? ' thumb--fill' : ''}${interactive ? ' thumb--interactive' : ''}${className ? ` ${className}` : ''}`}
-      style={fill ? undefined : { width: size, height: cssH }}
+      style={fill ? undefined : { width: cssW, height: cssH }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endPointer}
@@ -969,7 +1096,7 @@ export function ModelView({
         className="thumb__canvas"
         width={pixels}
         height={pixelsH}
-        style={fill ? { width: '100%', height: '100%' } : { width: size, height: cssH }}
+        style={fill ? { width: '100%', height: '100%' } : { width: cssW, height: cssH }}
       />
     </div>
   )

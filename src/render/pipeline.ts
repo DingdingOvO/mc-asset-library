@@ -70,7 +70,7 @@ export interface RenderStats {
 
 /** 网格缓存键：面集合变了、光照表变了就得重建 */
 interface MeshEntry {
-  kind: 'block' | 'entity'
+  kind: 'block' | 'flat' | 'entity'
   meshes: AnyBatch[]
   buffers: MeshBuffer[]
   textures: (Texture | null)[]
@@ -161,7 +161,7 @@ export class ModelPipeline {
     faces: ModelFace[],
     camera: ModelCamera,
     version: string,
-    shading: 'block' | 'entity' = 'block',
+    shading: 'block' | 'flat' | 'entity' = 'block',
   ): RenderStats {
     const entry = this.meshFor(key, faces, version, shading)
     const { ctx } = this
@@ -326,7 +326,7 @@ export class ModelPipeline {
    *      alpha=0 的镂空像素，用纯不透明程序会把整片叶子画成实心方块。
    *      实体的满亮层走 emissive，否则发光的眼睛会被光照图压暗。
    */
-  private programFor(kind: 'block' | 'entity', batch: AnyBatch): Program {
+  private programFor(kind: 'block' | 'flat' | 'entity', batch: AnyBatch): Program {
     if (kind === 'entity') {
       const emissive = 'emissive' in batch && batch.emissive
       if (emissive) return this.entityEmissive
@@ -418,7 +418,7 @@ export class ModelPipeline {
     }
   }
 
-  private meshFor(key: string, faces: ModelFace[], version: string, shading: 'block' | 'entity'): MeshEntry {
+  private meshFor(key: string, faces: ModelFace[], version: string, shading: 'block' | 'flat' | 'entity'): MeshEntry {
     // @constraint 空键表示"每帧都不一样"（动画实体的姿势每帧都在变）。
     //      用一个固定槽位反复覆盖，而不是按帧号建新键——后者一小时能攒出
     //      几万个 Entry，显存和 Map 一起爆。
@@ -430,7 +430,8 @@ export class ModelPipeline {
       this.entries.delete(slot)
     }
 
-    const meshes: AnyBatch[] = shading === 'entity' ? buildEntityBatches(faces) : buildModelBatches(faces)
+    const meshes: AnyBatch[] =
+      shading === 'entity' ? buildEntityBatches(faces) : buildModelBatches(faces, shading === 'flat')
     const gl = this.ctx.gl
     const buffers: MeshBuffer[] = []
     const textures: (Texture | null)[] = []

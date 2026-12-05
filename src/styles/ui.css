@@ -766,10 +766,17 @@
 .modal {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  /**
+   * @constraint 信息栏必须比预览栏"够用"。
+   *      旧值 380px 里要塞键值表、状态、六个滑杆、音效、导出面板，
+   *      每一项都在抢宽度：键值被压成一行省略号，滑杆短到调不准。
+   *      预览栏少 60px 对模型毫无影响（它的取景按短边算），信息栏多 20px
+   *      就能让整列呼吸。总宽从 1120 收到 1080，桌面端也不再像"整屏盖住"。
+   */
+  grid-template-columns: minmax(0, 1fr) 400px;
   grid-template-rows: minmax(0, 1fr);
-  width: min(1120px, calc(100vw - 48px));
-  height: min(720px, calc(100dvh - 48px));
+  width: min(1080px, calc(100vw - 48px));
+  height: min(700px, calc(100dvh - 48px));
   max-height: calc(100dvh - 48px);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -944,7 +951,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
   min-height: 0;
   padding: var(--space-5);
   overflow-y: auto;

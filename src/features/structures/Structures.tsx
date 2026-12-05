@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ErrorState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
 import { hasWebGl, modelPipeline } from '@/render'
+import { apply3, rotationXYZ } from '@/render/camera/projection'
 import { buildVoxelBatches, type VoxelBatch } from '@/render/world/mesher'
 import { paintVoxelsCpu } from '@/render/world/cpuPaint'
 import { createVolume, getBlock, setBlock } from '@/lib/world/terrain'
@@ -268,9 +269,13 @@ interface PreviewProps {
 
 interface Prepared {
   batches: VoxelBatch[]
-  span: number
-  /** 按画布宽高比折算的构图放大系数，见装配段注释 */
-  fitZoom: number
+  /**
+   * 内容包围盒（体积坐标）。
+   * @why 取景必须按**当前**俯仰/水平角算，不能在这一步就折成一个 span：
+   *      装配发生在打开结构时，那时还不知道用户会转到哪个角度。
+   *      存包围盒、渲染前现算，才有"每个角度都铺满"。
+   */
+  bounds: { min: [number, number, number]; max: [number, number, number] }
   /** 转台枢轴（体积坐标），取内容包围盒中心 */
   pivot: [number, number, number]
   /** 没有 WebGL2 时走 2D 画家算法，见 `render/world/cpuPaint` */
@@ -282,6 +287,53 @@ interface Prepared {
    *      却看不出为什么，所以要把它们报出来。
    */
   hollow: string[]
+}
+
+/**
+ * 按当前机位算「刚好装下」的取景参数。
+ *
+ * @why 渲染内核只按短边定比例（`pixelScale` / `renderWorld` 都是
+ *      `min(w,h)·fraction·zoom/span`），这对正方形画布没问题，对宽扁的
+ *      结构面板就是灾难：短边是高度，一座 30 格宽、10 格高的营地按高度取景后
+ *      只占横向面板的三分之一，右边全是空底。
+ *      这里把包围盒的 8 个角点按当前旋转投到相机空间，分别算出两轴真正要占的
+ *      范围，再折成一个 zoom 交给渲染器——不改内核的取景规则，两条后端同口径。
+ *
+ * @constraint 必须用**当前**角度而不是打开页面时那个角度。装配期折成单一 span
+ *      的做法等于把 40° 的构图钉死在所有角度上，转一圈就出框或者缩成一小块。
+ */
+function fitProjection(
+  bounds: { min: [number, number, number]; max: [number, number, number] },
+  pivot: [number, number, number],
+  rotX: number,
+  rotY: number,
+  w: number,
+  h: number,
+  fraction = 0.84,
+): { span: number; zoom: number } {
+  const rot = rotationXYZ((rotX * Math.PI) / 180, (rotY * Math.PI) / 180, 0)
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let corner = 0; corner < 8; corner += 1) {
+    const p = apply3(rot, [
+      (corner & 1 ? bounds.max[0] : bounds.min[0]) - pivot[0],
+      (corner & 2 ? bounds.max[1] : bounds.min[1]) - pivot[1],
+      (corner & 4 ? bounds.max[2] : bounds.min[2]) - pivot[2],
+    ])
+    if (p[0] < minX) minX = p[0]
+    if (p[0] > maxX) maxX = p[0]
+    if (p[1] < minY) minY = p[1]
+    if (p[1] > maxY) maxY = p[1]
+  }
+  const spanX = Math.max(0.001, maxX - minX)
+  const spanY = Math.max(0.001, maxY - minY)
+  const span = Math.max(spanX, spanY)
+  const short = Math.max(1, Math.min(w, h))
+  /** 两轴各自铺到 fraction，取更紧的那一轴，保证任何一边都不裁切 */
+  const pxPerUnit = Math.min((w * fraction) / spanX, (h * fraction) / spanY)
+  return { span, zoom: (pxPerUnit * span) / (short * fraction) }
 }
 
 function StructurePreview({ path, version }: PreviewProps) {
@@ -365,43 +417,12 @@ function StructurePreview({ path, version }: PreviewProps) {
       if (!cpu) await modelPipeline().prepareTextures(texturesOf(ids, models), version)
       if (!alive) return
       const { min, max } = contentBounds(scene)
-      const dx = max[0] - min[0]
-      const dy = max[1] - min[1]
-      const dz = max[2] - min[2]
-      /**
-       * @constraint 取景跨度不能用三维对角线，也不能只看水平或只看高度。
-       *      屏幕上看到的是投影：一栋 40×40×60 的塔，水平对角 57 格、高 60 格，
-       *      但俯视 22° 时垂直方向占的是 `60·cos22 + 57·sin22 ≈ 77` 格——
-       *      只取两者最大值（60）会让塔顶和塔基各被裁掉一截。
-       *      按当前俯仰角把两个方向都投到屏幕轴，取较大者才是真正要装下的范围。
-       */
-      const horiz = Math.hypot(dx, dz)
-      const pitch = (22 * Math.PI) / 180
-      const spanX = horiz * 1.02
-      const spanY = dy * Math.cos(pitch) + horiz * Math.sin(pitch)
-      const span = Math.max(spanX, spanY) * 1.06
-      /**
-       * 把「装得下」换算成 zoom。
-       *
-       * @why 渲染器只按短边定比例（`pixelScale` / `frameFor` 都用 min(w,h)），
-       *      因为 GPU 与 CPU 必须同口径。但结构绝大多数是「宽而扁」的营地、
-       *      村庄、沉船：短边是 450，按短边取景后 30 格宽的建筑只占 800px 面板
-       *      的三分之一，剩下全是空底。
-       *      这里按两个屏幕轴分别算能装多大，取小的那个（保证两边都不裁切），
-       *      再折算成 zoom 交给渲染器——不改变两条渲染路径的取景规则，
-       *      只在这一页把构图撑满。
-       *
-       * @constraint 上限 2.6：`horiz` 是包围盒对角，实际投影宽度通常小于它，
-       *      放太大时高塔的顶角会顶出画布。
-       */
-      const fraction = 0.84
-      const kShort = (Math.min(box.w, box.h) * fraction) / span
-      const kWanted = Math.min((box.w * fraction) / spanX, (box.h * fraction) / spanY)
-      const fitZoom = Math.max(0.6, Math.min(2.6, kWanted / kShort))
       setPrepared({
         batches,
-        span,
-        fitZoom,
+        bounds: {
+          min: [min[0], min[1], min[2]],
+          max: [max[0], max[1], max[2]],
+        },
         pivot: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
         cpu,
         hollow: ids.filter((id) => !INVISIBLE_BLOCKS.has(id) && geometry.facesOf(id).length === 0),
@@ -420,6 +441,7 @@ function StructurePreview({ path, version }: PreviewProps) {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !prepared) return
+    const fit = fitProjection(prepared.bounds, prepared.pivot, pose.rotX, pose.rotY, box.w, box.h)
 
     if (prepared.cpu) {
       /**
@@ -439,8 +461,8 @@ function StructurePreview({ path, version }: PreviewProps) {
             height: box.h,
             rotX: pose.rotX,
             rotY: pose.rotY,
-            zoom: pose.zoom * prepared.fitZoom,
-            span: prepared.span,
+            zoom: pose.zoom * fit.zoom,
+            span: fit.span,
             pivot: prepared.pivot,
             fraction: 0.84,
           },
@@ -470,8 +492,8 @@ function StructurePreview({ path, version }: PreviewProps) {
         rotY: pose.rotY,
         pivot: prepared.pivot,
         fit: 'auto',
-        span: prepared.span,
-        zoom: pose.zoom * prepared.fitZoom,
+        span: fit.span,
+        zoom: pose.zoom * fit.zoom,
         // @constraint 体素坐标单位是格，不是模型的 16 单位。忘了传会让
         //      32 格宽的城堡渲染成 2 格高的小方块。
         unitsPerBlock: 1,
@@ -536,6 +558,13 @@ function StructurePreview({ path, version }: PreviewProps) {
    */
   const subject = useMemo<StructureSubject | null>(() => {
     if (!prepared || !path) return null
+    /**
+     * @constraint 导出画布是正方形，两轴等长，所以这里算出的 zoom 恒为 1，
+     *      span 就是包围盒投影后的长边——正好等于"按包围盒铺满 84%"。
+     *      复用同一个函数是为了让"屏幕上看到的构图"和"导出的构图"出自同一份
+     *      数学：两边各写一份，迟早会在某个角度差出一截。
+     */
+    const fit = fitProjection(prepared.bounds, prepared.pivot, pose.rotX, pose.rotY, stillSize, stillSize)
     return {
       kind: 'structure',
       id: path,
@@ -543,8 +572,8 @@ function StructurePreview({ path, version }: PreviewProps) {
       batches: prepared.batches,
       rotX: pose.rotX,
       rotY: pose.rotY,
-      zoom: pose.zoom,
-      span: prepared.span,
+      zoom: pose.zoom * fit.zoom,
+      span: fit.span,
       pivot: prepared.pivot,
       size: stillSize,
       backdrop: backdrop === 'transparent' ? null : backdrop,

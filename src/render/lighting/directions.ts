@@ -163,15 +163,32 @@ const ITEM_LIGHT_PAIR: LightPair = {
 }
 
 /**
+ * 平面物品（`builtin/generated`）用的光：`Lighting.Entry.ITEMS_FLAT`。
+ *
+ * @constraint 平面物品绝不能套 ITEMS_3D。立体物品那组光是从斜上方打下来的，
+ *      而平面物品的法线几乎只有 ±z：点积落在 0.1~0.3，`mix_light` 的
+ *      0.4 环境项补不回来，整张图标被压成 40% 灰——白纸变深灰、白羊毛变煤块。
+ *      原版为这种"贴在屏幕上的面片"专门准备了 ITEMS_FLAT：一束几乎正对
+ *      观察者的光，正面直接拿到 1.0 满亮，物品栏里的纸才是白的。
+ * @constraint 同样要翻 y：这组方向定义在原版 y 向下的模型空间里。
+ */
+const ITEM_FLAT_LIGHT_PAIR: LightPair = {
+  light0: [LIGHTING.items_flat.light0[0], -LIGHTING.items_flat.light0[1], LIGHTING.items_flat.light0[2]],
+  light1: [LIGHTING.items_flat.light1[0], -LIGHTING.items_flat.light1[1], LIGHTING.items_flat.light1[2]],
+}
+
+/**
  * GUI 物品/方块模型的面亮度。
  *
  * @why 独立成一个函数，是为了让 CPU 光栅（图标、容器、导出）与 GPU 管线
  *      的顶点色走同一条公式。之前 CPU 用 `1 / 0.88 / 0.76 / 0.66`、
  *      GPU 用 `CardinalLighting`，同一个方块在列表里和在槽位里亮度不同，
  *      导出的图和屏幕上看到的对不上。
+ *
+ * @param flat 平面物品传 true，改用 ITEMS_FLAT 那组光（见上）。
  */
-export function itemShade(n: Vec3): number {
-  return mixLightShade(n, ITEM_LIGHT_PAIR)
+export function itemShade(n: Vec3, flat = false): number {
+  return mixLightShade(n, flat ? ITEM_FLAT_LIGHT_PAIR : ITEM_LIGHT_PAIR)
 }
 
 /**

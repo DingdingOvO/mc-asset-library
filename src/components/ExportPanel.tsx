@@ -33,6 +33,10 @@ export interface ExportPanelProps {
   outline?: number
   fit: 'block' | 'auto'
   display?: DisplayTransform | null
+  /** 平面物品（物品栏图标），导出时走同一套正面光照 */
+  flat?: boolean
+  /** 是否允许转台，平面物品传 false（见 ModelSubject.spin） */
+  spin?: boolean
   /** 转台枢轴（模型单位）；跟预览必须一致，否则导出的构图和看到的不一样 */
   pivot?: [number, number, number]
   shadow: number
@@ -78,6 +82,8 @@ export function ExportPanel({
   outline = 0,
   fit,
   display,
+  flat = false,
+  spin = true,
   pivot,
   shadow,
   animated,
@@ -96,7 +102,12 @@ export function ExportPanel({
   const [solidId, setSolidId] = useState('glb')
   const [videoId, setVideoId] = useState('mp4')
   const [withAnim, setWithAnim] = useState(true)
-  const [backdrop, setBackdrop] = useState<Backdrop>('green')
+  /**
+   * @constraint 默认透明，开视频时再自动切绿幕（见下面的 mp4 分支）。
+   *      静帧是"素材"，用户拿去做图；默认铺一块绿幕等于每次都要先去改选项，
+   *      忘了改就会得到一张绿底 PNG，抠图成本远高于"需要时自己选"。
+   */
+  const [backdrop, setBackdrop] = useState<Backdrop>('none')
   const [duration, setDuration] = useState(3)
   const [size, setSize] = useState(640)
   const [fps, setFps] = useState(24)
@@ -119,9 +130,11 @@ export function ExportPanel({
       outline,
       fit,
       display: display ?? null,
+      flat,
       pivot,
       shadow,
       animated,
+      spin,
       animKind,
       cycle,
       size,
@@ -134,8 +147,8 @@ export function ExportPanel({
     }),
     [
       id, version, facesAt, nodesAt, sampleAnim, textures, sources,
-      rotX, rotY, zoom, light, motionBlur, outline, fit, display, pivot,
-      shadow, animated, animKind, cycle, size, fps, duration, backdrop, withAnim,
+      rotX, rotY, zoom, light, motionBlur, outline, fit, display, flat, pivot,
+      shadow, animated, spin, animKind, cycle, size, fps, duration, backdrop, withAnim,
     ],
   )
 
