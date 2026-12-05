@@ -165,9 +165,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* @constraint 手机上先把图放前面：参数面板很长，滚半天才看到成果 */
+  /*
+   * 手机上舞台置顶当固定预览，参数在下面滚。
+   * @why 单列布局里画布原本按宽度撑满：16:9 还好，9:16 竖版一撑就是 576px 高，
+   *      舞台 sticky 之后几乎占满整屏，参数面板只剩一条缝——改一次参数得滚半天。
+   *      压到 40vh 后横版不受影响（宽度先到上限），竖版才会按高度缩回来。
+   */
   .wall__stage {
     order: -1;
+    /* 贴住顶栏：留缝的话滚动时下面的标题会被切在缝里露出来 */
+    top: var(--topbar-h);
+    padding: var(--space-2);
+    box-shadow: var(--shadow-md);
+  }
+
+  .wall__canvas {
+    max-height: 40vh;
   }
 
   .ratio-grid {

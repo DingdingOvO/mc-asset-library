@@ -167,11 +167,11 @@ function WallBody({ version }: { version: string }) {
     link.download = recipeFileName(options)
     link.click()
     URL.revokeObjectURL(url)
-    setNote('已导出配方，换台机器用「导入配方」读回去就是同一面墙。')
+    setNote('已导出配置，换台机器用「导入配置」读回来就是同一面墙。')
   }
 
   /**
-   * 读回配方。
+   * 读回配置。
    * @constraint 只有像素宽高，没有「比例 + 长边」这两个界面上的概念，得反推：
    *      比例取最接近的那一档，长边取最接近的预设档位。反推会损失一点精度
    *      （比如 1000×563 会被归到 16:9 / 1440），所以读完会把实际尺寸写在提示里。
@@ -183,7 +183,7 @@ function WallBody({ version }: { version: string }) {
     if (!file) return
     const parsed = parseRecipe(await file.text())
     if (!parsed) {
-      setNote('这个文件不是背景墙配方：缺 format 或方块清单。')
+      setNote('这个文件不是背景墙配置：缺 format 或方块清单。')
       return
     }
     const next = parsed.options
@@ -209,7 +209,7 @@ function WallBody({ version }: { version: string }) {
     setVignette(next.vignette)
     setGap(next.gap)
     setSeed(next.seed)
-    setNote(`已读入${parsed.name ? `「${parsed.name}」` : '配方'}：${next.width} × ${next.height}，${next.textures.length} 种方块。`)
+    setNote(`已读入${parsed.name ? `「${parsed.name}」` : '配置'}：${next.width} × ${next.height}，${next.textures.length} 种方块。`)
   }
 
   return (
@@ -415,14 +415,14 @@ function WallBody({ version }: { version: string }) {
           </label>
 
           <h2 className="studio-group">
-            配方 <span className="studio-group__note">存成 .json，下次直接读回来</span>
+            配置 <span className="studio-group__note">存成 .json，下次直接读回来</span>
           </h2>
           <div className="studio-actions">
             <button type="button" className="btn btn--ghost" onClick={exportRecipe}>
-              导出配方
+              导出配置
             </button>
             <button type="button" className="btn btn--ghost" onClick={() => fileRef.current?.click()}>
-              导入配方
+              导入配置
             </button>
             {/*
               @constraint input 必须 hidden 且放在按钮旁边：让浏览器自己弹文件框，
@@ -437,7 +437,7 @@ function WallBody({ version }: { version: string }) {
             />
           </div>
           <p className="studio-hint">
-            {note || '配方里是尺寸、种子、方块和明暗；同样的配方铺出来是同一面墙。'}
+            {note || '配置里是尺寸、种子、方块和明暗；同样的配置铺出来是同一面墙。'}
           </p>
 
           <div className="studio-actions">
