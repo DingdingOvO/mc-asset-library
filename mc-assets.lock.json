@@ -1,10 +1,10 @@
 {
   "version": "26.3",
-  "generatedAt": "2026-11-21T04:54:38.119Z",
+  "generatedAt": "2026-12-26T09:05:28.170Z",
   "assets": {
-    "files": 18814,
-    "bytes": 487177087,
-    "withSounds": true
+    "files": 13711,
+    "bytes": 19978121,
+    "withSounds": false
   },
   "derived": {
     "entitymodels.json": {

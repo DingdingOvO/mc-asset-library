@@ -67,6 +67,12 @@ export default defineConfig({
     strictPort: true,
     // @constraint 部署在反代域名后，Host 头与本地不一致，必须放行否则 Vite 直接 403
     allowedHosts: true,
+    // @constraint mc-assets/ 有一万四千个文件，全部监听会把 inotify 配额
+    //      （本机 8192）瞬间吃光：之后任何文件操作都报 ENOSPC，
+    //      Vite 的 watcher 也跟着挂。素材是构建产物，不参与 HMR，整目录排除。
+    watch: {
+      ignored: ['**/mc-assets/**', '**/.cache/**'],
+    },
   },
   preview: {
     host: '0.0.0.0',

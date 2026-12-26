@@ -536,3 +536,61 @@
     padding-right: 14px;
   }
 }
+
+/* 动画导出：效果与时长/格式的 chip 行，跟预设 chip 同一套观感 */
+.wall-fx {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.wall-fx__item {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.wall-fx__item:hover {
+  border-color: var(--accent-border);
+  color: var(--text);
+  background: var(--accent-muted);
+}
+
+.wall-fx__item[aria-pressed='true'] {
+  border-color: var(--accent-border);
+  color: var(--text);
+  background: var(--accent-muted);
+}
+
+.wall-fx--opts {
+  margin-top: 2px;
+}
+
+.wall-fx__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--border);
+}
+
+.wall-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.wall-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text);
+  transition: width 0.1s linear;
+}

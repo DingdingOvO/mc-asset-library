@@ -326,6 +326,45 @@
   gap: 6px;
 }
 
+/*
+ * 导出面板的参数行：标签 + 一排 chip。
+ *
+ * @why 上一版的参数行是一排排裸 chip（640px、3s、24fps 各自成行），
+ *      没有标签说明每排管什么，第一次用的人只能靠猜。加一个小标签，
+ *      「尺寸」「时长」一眼可读，长 id / 长提示在窄屏折行而不是把容器撑爆。
+ */
+.dl__opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dl__opt {
+  flex: 0 0 auto;
+  min-width: 34px;
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-align: right;
+}
+
+.dl__opts .chip {
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  /* 窄屏标签独占一行，chip 行整排换行，不再横向溢出 */
+  .dl__opts {
+    row-gap: 4px;
+  }
+  .dl__opt {
+    flex-basis: 100%;
+    text-align: left;
+  }
+}
+
 .dl__btn {
   display: flex;
   align-items: center;

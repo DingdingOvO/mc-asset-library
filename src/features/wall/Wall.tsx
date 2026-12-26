@@ -14,15 +14,20 @@ import {
   RATIOS,
   SIZES,
   WALL_PRESETS,
+  WALL_EFFECTS,
   TEXTURE_NAMES,
   WALL_BLOCKS,
   parseRecipe,
+  prepareWall,
+  paintWallFrame,
   recipeFileName,
   recipeText,
   renderWall,
   sizeOf,
+  type WallEffect,
   type WallOptions,
 } from '@/lib/wall'
+import { captureMp4, captureWebp, saveBlob } from '@/lib/capture'
 import { textureSrc } from '@/lib/mc'
 import { useLibrary } from '@/lib/useLibrary'
 import { BlockPicker } from './BlockPicker'
@@ -63,6 +68,20 @@ function WallBody({ version }: { version: string }) {
   const [stat, setStat] = useState({ cols: 0, rows: 0 })
   const [busy, setBusy] = useState(false)
 
+  /**
+   * 动画导出：效果 / 时长 / 格式。
+   * @why 墙铺好之后是张静图，当直播背景或视频垫底时缺的是「一段会动的循环」。
+   *      效果全部走同一条时间轴：入场 → 停留 → 出场，两端都是空画面，
+   *      循环播放不跳帧。
+   */
+  const [effect, setEffect] = useState<WallEffect>('pop')
+  const [videoDuration, setVideoDuration] = useState(5)
+  const [videoFormat, setVideoFormat] = useState<'mp4' | 'webp'>('mp4')
+  const [videoBusy, setVideoBusy] = useState(false)
+  const [videoProgress, setVideoProgress] = useState(0)
+  /** 动画预览：在预览画布上把当前效果循环播一遍 */
+  const [playing, setPlaying] = useState(false)
+
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [note, setNote] = useState('')
@@ -90,8 +109,10 @@ function WallBody({ version }: { version: string }) {
    * 预览重绘。
    * @constraint 必须 debounce：拖密度滑块时每一帧都会触发，1080p 一次要铺
    *      八千多块，不防抖会明显卡手。
+   * @constraint 播动画时让位：静态重绘会跟 rAF 循环互相覆盖，画布闪烁。
    */
   useEffect(() => {
+    if (playing) return
     const canvas = canvasRef.current
     if (!canvas) return
     const scale = Math.min(1, PREVIEW_WIDTH / width)
@@ -101,7 +122,90 @@ function WallBody({ version }: { version: string }) {
       })
     }, 120)
     return () => window.clearTimeout(timer)
-  }, [optionsOf, width, version])
+  }, [optionsOf, width, version, playing])
+
+  /**
+   * 动画预览循环：当前效果在预览尺寸上循环播放。
+   * @constraint 布局（格子表）只 prepare 一次，rAF 里只做绘制：每帧重新算
+   *      几千格的随机布局会把动画拖成幻灯片。参数变化会走本 effect 的
+   *      重建，重新 prepare 一份新布局。
+   */
+  useEffect(() => {
+    if (!playing) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    let alive = true
+    let raf = 0
+    const scale = Math.min(1, PREVIEW_WIDTH / width)
+    const start = performance.now()
+    let prepared: Awaited<ReturnType<typeof prepareWall>> = null
+    void prepareWall(optionsOf(scale), (id) => textureSrc(version, id)).then((result) => {
+      if (!alive || !result) return
+      prepared = result
+      canvas.width = result.options.width
+      canvas.height = result.options.height
+      setStat({ cols: result.cols, rows: result.rows })
+    })
+    const loop = (now: number) => {
+      if (!alive) return
+      raf = requestAnimationFrame(loop)
+      if (!prepared) return
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const t = ((now - start) / 1000) % videoDuration
+      paintWallFrame(ctx, prepared, t, videoDuration, effect)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => {
+      alive = false
+      cancelAnimationFrame(raf)
+    }
+  }, [playing, optionsOf, width, version, videoDuration, effect])
+
+  const exportVideo = useCallback(async () => {
+    if (videoBusy) return
+    setVideoBusy(true)
+    setVideoProgress(0)
+    setNote('')
+    try {
+      const prepared = await prepareWall(optionsOf(1), (id) => textureSrc(version, id))
+      if (!prepared) {
+        setNote('一张纹理都没加载到，导不出视频。')
+        return
+      }
+      const draw = (ctx: CanvasRenderingContext2D, t: number) => {
+        paintWallFrame(ctx, prepared, t, videoDuration, effect)
+      }
+      const blob =
+        videoFormat === 'mp4'
+          ? await captureMp4({
+              width,
+              height,
+              duration: videoDuration,
+              fps: 24,
+              backdrop: 'none',
+              draw,
+              onProgress: setVideoProgress,
+            })
+          : await captureWebp({
+              width,
+              height,
+              duration: videoDuration,
+              fps: 24,
+              backdrop: 'none',
+              draw,
+              onProgress: setVideoProgress,
+            })
+      const ext = videoFormat === 'mp4' ? 'mp4' : 'webp'
+      saveBlob(blob, `wall-${width}x${height}-${effect}.${ext}`)
+      setNote(`已导出 ${videoDuration}s 的${WALL_EFFECTS.find((item) => item.id === effect)?.zh ?? ''}动画（${ext.toUpperCase()}）。`)
+    } catch (failure) {
+      setNote(`导出失败：${failure instanceof Error ? failure.message : String(failure)}`)
+    } finally {
+      setVideoBusy(false)
+      setVideoProgress(0)
+    }
+  }, [videoBusy, optionsOf, version, videoFormat, width, height, videoDuration, effect])
 
   const exportPng = useCallback(async () => {
     setBusy(true)
@@ -451,6 +555,95 @@ function WallBody({ version }: { version: string }) {
           </div>
           <p className="studio-hint">
             同一套参数下「换一片墙」只是换随机种子，尺寸和密度不变，方便对比。
+          </p>
+
+          <h2 className="studio-group">
+            动画 <span className="studio-group__note">铺墙过程导成循环视频</span>
+          </h2>
+          <div className="wall-fx">
+            {WALL_EFFECTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="wall-fx__item"
+                aria-pressed={effect === item.id}
+                title={item.hint}
+                onClick={() => setEffect(item.id)}
+              >
+                {item.zh}
+              </button>
+            ))}
+          </div>
+          <div className="wall-fx wall-fx--opts">
+            <button
+              type="button"
+              className="wall-fx__item"
+              aria-pressed={videoDuration === 3}
+              onClick={() => setVideoDuration(3)}
+            >
+              3s
+            </button>
+            <button
+              type="button"
+              className="wall-fx__item"
+              aria-pressed={videoDuration === 5}
+              onClick={() => setVideoDuration(5)}
+            >
+              5s
+            </button>
+            <button
+              type="button"
+              className="wall-fx__item"
+              aria-pressed={videoDuration === 8}
+              onClick={() => setVideoDuration(8)}
+            >
+              8s
+            </button>
+            <span className="wall-fx__sep" aria-hidden="true" />
+            <button
+              type="button"
+              className="wall-fx__item"
+              aria-pressed={videoFormat === 'mp4'}
+              title="H.264，PR / 剪映 / 微信都能直接读"
+              onClick={() => setVideoFormat('mp4')}
+            >
+              MP4
+            </button>
+            <button
+              type="button"
+              className="wall-fx__item"
+              aria-pressed={videoFormat === 'webp'}
+              title="动画 WebP，带透明通道"
+              onClick={() => setVideoFormat('webp')}
+            >
+              WebP
+            </button>
+          </div>
+          <div className="studio-actions">
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => setPlaying((value) => !value)}
+            >
+              {playing ? '停止预览 ■' : '预览动画 ▶'}
+            </button>
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={videoBusy}
+              onClick={() => void exportVideo()}
+            >
+              {videoBusy ? `导出中 ${Math.round(videoProgress * 100)}%` : '导出视频'}
+            </button>
+          </div>
+          {videoBusy && (
+            <div className="wall-progress" role="progressbar" aria-valuenow={Math.round(videoProgress * 100)}>
+              <i style={{ width: `${Math.max(4, videoProgress * 100)}%` }} />
+            </div>
+          )}
+          <p className="studio-hint">
+            {WALL_EFFECTS.find((item) => item.id === effect)?.hint}
+            。首尾都是空画面，循环播放不跳帧；时长与格式随时可换。
           </p>
         </aside>
 

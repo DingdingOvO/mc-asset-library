@@ -57,12 +57,16 @@ function BlockBrowser({ version }: { version: string }) {
    * 索引清单 → 列表条目。
    * @constraint 每个条目的 subject 必须缓存：ModelView 的渲染 effect 依赖它，
    *             每次渲染都新建对象会让滚动时所有卡片重新加载纹理。
+   * @constraint 带 `[` 的键是分档变体（`tall_grass[half=upper]`，给结构页
+   *             拼上下两半用的），不是独立的方块，列表里出现等于把半截模型
+   *             当成完整方块卖。
    */
   const all = useMemo<BlockEntry[]>(() => {
     const meta = models.data
     if (!meta) return []
     const out: BlockEntry[] = []
     for (const id of meta.blockIds) {
+      if (id.includes('[')) continue
       if (!showHidden && hiddenSet.has(id)) continue
       const label = names.get(id)
       out.push({ id, n: label?.n ?? id, e: label?.e ?? null })

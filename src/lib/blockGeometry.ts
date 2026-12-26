@@ -105,7 +105,7 @@ export class BlockGeometry {
   facesOf(id: string): BlockFaceRef[] {
     const hit = this.facesCache.get(id)
     if (hit) return hit
-    const raw = this.models.blocks[id] ?? this.models.blocks[stripNamespace(id)]
+    const raw = this.rawFaces(id)
     if (!raw) {
       this.facesCache.set(id, [])
       return []
@@ -113,6 +113,36 @@ export class BlockGeometry {
     const refs = raw.map((face) => ({ face, dir: boundaryDir(face) }))
     this.facesCache.set(id, refs)
     return refs
+  }
+
+  /**
+   * 状态键 → 面数据，带变体回落。
+   *
+   * @why 烘焙端给 half/part 的每个取值留了 `tall_grass[half=upper]` 这样的
+   *      分档条目（双高植物的另一半、门的上半扇、床的另一头），否则结构里
+   *      「上下两半」全画成同一份模型——高草看起来是两株一样的草叠在一起，
+   *      而不是一株高草。查找顺序：完整键 → 分档键 → 裸 id（默认档）。
+   * @constraint 键可能带 `minecraft:` 命名空间，分档条目是不带的，两边要拆开对上。
+   */
+  private rawFaces(id: string): BakedFace[] | null {
+    const direct = this.models.blocks[id]
+    if (direct) return direct
+    const open = id.indexOf('[')
+    if (open < 0) return this.models.blocks[stripNamespace(id)] ?? null
+    const name = stripNamespace(id.slice(0, open))
+    const body = id.slice(open + 1, id.endsWith(']') ? -1 : undefined)
+    const props: Record<string, string> = {}
+    for (const pair of body.split(',')) {
+      const eq = pair.indexOf('=')
+      if (eq > 0) props[pair.slice(0, eq)] = pair.slice(eq + 1)
+    }
+    for (const prop of ['half', 'part']) {
+      const value = props[prop]
+      if (!value) continue
+      const variant = this.models.blocks[`${name}[${prop}=${value}]`]
+      if (variant) return variant
+    }
+    return this.models.blocks[name] ?? null
   }
 
   /**

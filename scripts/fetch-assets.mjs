@@ -1897,6 +1897,55 @@ async function buildBlockModels(outDir, version) {
         (halves && halves.has('lower')) ||
         (parts && (parts.has('head') || parts.has('foot')))
       if (isHalf) hidden.push(id)
+
+      /**
+       * 分档变体：`tall_grass[half=upper]` 这类键。
+       *
+       * @why 默认条目只烘 pickState 挑的那一组代表状态，于是「上下两半」
+       *      只有一半有模型：结构里高草的上下两个格都画成同一丛（用户看到
+       *      的就是「两株一样的草叠在一起」而不是一株高草）、门上下两格
+       *      画成两扇一样的半门。给 half/part 的每个取值都烘一份、按
+       *      `id[prop=value]` 存，结构渲染时按方块状态挑，才能拼出完整形态。
+       * @constraint 只分 half/part 这两个属性，不把 facing/open 一起分：
+       *      楼梯、门这些块的朝向组合有几十种，全烘会把面数据撑大好几倍；
+       *      「半块拼整」是看得见的错，朝向先保持现状。
+       * @constraint chosen 命中的取值不再烘：那一档就是上面的默认条目，
+       *      渲染端拿不到 `id[half=lower]` 时回落到裸 id，正是它。
+       */
+      for (const prop of ['half', 'part']) {
+        const set = props.get(prop)
+        if (!set) continue
+        for (const value of set) {
+          if (chosen[prop] === value) continue
+          const variantState = { ...chosen, [prop]: value }
+          const variantApplies = []
+          if (state.variants) {
+            let best = null
+            let bestHits = -1
+            for (const [key, entry] of Object.entries(state.variants)) {
+              const cond = parseVariantKey(key)
+              if (!whenMatches(cond, variantState)) continue
+              const apply = Array.isArray(entry) ? entry[0] : entry
+              if (!apply) continue
+              const hits = Object.keys(cond).length
+              if (hits > bestHits) {
+                bestHits = hits
+                best = apply
+              }
+            }
+            if (best) variantApplies.push(best)
+          } else if (state.multipart) {
+            for (const part of state.multipart) {
+              if (!whenMatches(part.when, variantState)) continue
+              const list = Array.isArray(part.apply) ? part.apply : [part.apply]
+              for (const apply of list) if (apply) variantApplies.push(apply)
+            }
+          }
+          const variantFaces = []
+          for (const apply of variantApplies) await bakeModel(apply.model, apply, variantFaces)
+          if (variantFaces.length > 0) blocks[`${id}[${prop}=${value}]`] = variantFaces
+        }
+      }
     }
   }
 
@@ -2070,7 +2119,8 @@ async function writeVersionsManifest() {
         await readFile(path.join(OUT_ROOT, entry.name, 'blockmodels.json'), 'utf8'),
       )
       // @why 面数据已经切成分片，meta 里的 blocks 是空的，数量要看索引清单
-      blockCount = (baked.blockIds ?? Object.keys(baked.blocks ?? {})).length
+      //      带 `[` 的是 half/part 分档变体（门的上半扇那类），不是独立方块
+      blockCount = (baked.blockIds ?? Object.keys(baked.blocks ?? {})).filter((id) => !id.includes('[')).length
     } catch {
       // 未生成方块模型时忽略
     }

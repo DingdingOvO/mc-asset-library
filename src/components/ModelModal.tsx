@@ -136,6 +136,8 @@ export function ModelModal({
     rotX: baseRot[0],
     rotY: baseRot[1],
     zoom: 1,
+    panX: 0,
+    panY: 0,
     light: 1,
     blur: 0,
     outline: 0,
@@ -143,7 +145,7 @@ export function ModelModal({
 
   // 换一个模型就回到默认机位，否则上一个方块的俯角会带到下一只生物上
   useEffect(() => {
-    setView({ rotX: baseRot[0], rotY: baseRot[1], zoom: 1, light: 1, blur: 0, outline: 0 })
+    setView({ rotX: baseRot[0], rotY: baseRot[1], zoom: 1, panX: 0, panY: 0, light: 1, blur: 0, outline: 0 })
   }, [subject, baseRot])
 
   /**
@@ -307,7 +309,7 @@ export function ModelModal({
                 )}
               </div>
               <span className="modal__hint">
-                {flat ? '滚轮缩放 · 双击复位' : '拖动旋转 · 滚轮缩放 · 双击复位'}
+                {flat ? '拖动平移 · 滚轮缩放 · 双击复位' : '拖动旋转 · 右键平移 · 滚轮缩放 · 双击复位'}
               </span>
             </div>
           )}
@@ -431,7 +433,7 @@ export function ModelModal({
               <button
                 type="button"
                 className="chip chip--ghost"
-                onClick={() => setView({ rotX: baseRot[0], rotY: baseRot[1], zoom: 1, light: 1, blur: 0, outline: 0 })}
+                onClick={() => setView({ rotX: baseRot[0], rotY: baseRot[1], zoom: 1, panX: 0, panY: 0, light: 1, blur: 0, outline: 0 })}
               >
                 重置视角
               </button>
@@ -516,6 +518,8 @@ export function ModelModal({
                 rotX={view.rotX}
                 rotY={view.rotY}
                 zoom={view.zoom}
+                panX={view.panX}
+                panY={view.panY}
                 light={view.light}
                 motionBlur={view.blur}
                 outline={view.outline}

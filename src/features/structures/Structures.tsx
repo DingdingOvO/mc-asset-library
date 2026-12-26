@@ -22,6 +22,7 @@ import { loadStructure, loadStructureIndex } from '@/lib/world/structureStore'
 import { loadGeometry, texturesOf } from '@/lib/world/geometry'
 import { useAsync } from '@/lib/useAsync'
 import { useLibrary } from '@/lib/useLibrary'
+import { usePaged } from '@/lib/usePaged'
 import type { BlockVolume } from '@/lib/world/terrain'
 import { currentDpr, watchDpr } from '@/lib/dpr'
 import { runTarget, suggestName, targetsFor } from '@/lib/export/registry'
@@ -117,14 +118,26 @@ function composeVolume(template: StructureTemplate): BlockVolume {
   return ground
 }
 
-/** 体积里出现过的方块 id */
+/**
+ * 体积里出现过的方块 id。
+ *
+ * @why 每个状态除了裸 id 还要带上 `id[half=…]` / `id[part=…]` 分档变体键：
+ *      烘焙数据里双高植物、门、床的「另一半」存在这种键下（否则上下两半
+ *      画成同一份模型）。分片加载与贴图预载都按这些键去取，漏了哪条，
+ *      那一档的模型就静默消失。
+ */
 function blockIdsOf(volume: BlockVolume): string[] {
   const ids = new Set<string>()
   for (let i = 0; i < volume.data.length; i += 1) {
     const index = volume.data[i]!
     if (index === 0) continue
     const state = volume.palette[index]
-    if (state) ids.add(state.name)
+    if (!state) continue
+    ids.add(state.name)
+    const half = state.props?.half
+    if (half) ids.add(`${state.name}[half=${half}]`)
+    const part = state.props?.part
+    if (part) ids.add(`${state.name}[part=${part}]`)
   }
   return [...ids]
 }
@@ -196,6 +209,7 @@ export default function Structures() {
     if (!needle) return files
     return files.filter((file) => file.path.toLowerCase().includes(needle) || file.name.includes(needle))
   }, [files, query])
+  const page = usePaged(filtered, 240)
 
   useEffect(() => {
     if (!selected && files.length > 0) setSelected(files[0]!.path)
@@ -239,7 +253,7 @@ export default function Structures() {
 
       <div className="struct">
         <ul className="struct__list">
-          {filtered.map((file) => (
+          {page.visible.map((file) => (
             <li key={file.path}>
               <button
                 type="button"
@@ -254,6 +268,15 @@ export default function Structures() {
               </button>
             </li>
           ))}
+          {/*
+            分页哨兵：1511 条按钮一次性全渲染，滚动还没开始主线程就被
+            几千个 DOM 节点占满。每次只挂 240 条，滚到底部再补一批。
+          */}
+          <li className="grid-sentinel" aria-hidden="true">
+            <div ref={page.sentinelRef}>
+              {page.shown < page.total ? `已显示 ${page.shown} / ${page.total}，滚动加载更多…` : null}
+            </div>
+          </li>
         </ul>
 
         <StructurePreview path={selected} version={version} />

@@ -15,3 +15,53 @@
 .data-note {
   margin-top: var(--space-6);
 }
+
+/* 跨表搜索结果：名称 + id + 来源表，可读且可点 */
+.data-hits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-2);
+}
+
+.data-hit {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+
+.data-hit:hover {
+  border-color: var(--accent-border);
+  background: var(--surface-muted);
+}
+
+.data-hit__label {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-hit__id {
+  overflow: hidden;
+  color: var(--text-subtle);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-hit__from {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+}
+
+.data-hit__from::before {
+  content: '∈ ';
+  opacity: 0.6;
+}

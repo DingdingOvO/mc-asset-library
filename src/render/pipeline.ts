@@ -56,6 +56,13 @@ export interface ModelCamera {
   /** 取景中心（相机空间）。同上 */
   center?: [number, number]
   zoom?: number
+  /**
+   * 画面平移（短边长的比例，正 = 向右/下）。与 CPU 侧 projectFaces 同口径。
+   * @constraint 平移在这里折算成「取景中心的反向偏移」：屏幕向右移一格
+   *      等于相机中心向左退一格，两条路径共用这条换算，换后端构图不跳。
+   */
+  panX?: number
+  panY?: number
   /** 亮度倍率 */
   light?: number
   /** 模型坐标单位：一格 = 多少模型单位（方块 16，实体也是 16） */
@@ -376,6 +383,15 @@ export class ModelPipeline {
 
     // 取景：与 CPU 侧 `pixelScale` 共用同一个占比常量
     const fraction = fitFraction(camera.fit)
+    /**
+     * 平移折算成取景中心偏移（相机空间单位）。
+     * CPU 侧：x = w/2 + panX·short + (p−center)·k，把 panX·short 并进 center
+     * 即 x = w/2 + (p − (center − panX·short/k))·k，short/k = span/(fraction·zoom)。
+     * y 轴在投影里取反，符号跟着翻。
+     */
+    const panShift = span / (fraction * zoom)
+    const cxEff = cx - (camera.panX ?? 0) * panShift
+    const cyEff = cy + (camera.panY ?? 0) * panShift
     const w = Math.max(1, Math.round(camera.size))
     const h = Math.max(1, Math.round(camera.height ?? camera.size))
     // 短边定比例，与 CPU 侧 pixelScale(short) 同口径：换后端模型大小不跳
@@ -383,7 +399,7 @@ export class ModelPipeline {
     const halfW = (w * viewSize) / 2
     const halfH = (h * viewSize) / 2
 
-    const view = multiply(translateMatrix(-cx, -cy, 0), model)
+    const view = multiply(translateMatrix(-cxEff, -cyEff, 0), model)
     const proj = ortho(-halfW, halfW, -halfH, halfH, -2000, 2000)
 
     return {

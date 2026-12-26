@@ -11,6 +11,7 @@
 import { VertexWriter, BLOCK_LAYOUT } from '../core/buffer'
 import { cardinalShade, CARDINAL_LIGHTING } from '../lighting/directions'
 import type { BlockVolume } from '@/lib/world/terrain'
+import { stateKey } from '@/lib/world/structure'
 import { DIR_NORMAL, type BlockGeometry, type FaceDir } from '@/lib/blockGeometry'
 
 export interface VoxelBatch {
@@ -154,12 +155,23 @@ export function buildVoxelBatches(volume: BlockVolume, geometry: BlockGeometry, 
   const max = options.max ?? [sx, sy, sz]
   const groups = new Map<string, VertexWriter>()
 
+  /**
+   * 调色板 → 状态键，一次算好。
+   *
+   * @why at() 每格要被查 6 次以上，每次现拼 `name[k=v,…]` 字符串会白白
+   *      多做几万次字符串分配；调色板就几百条，预成一张表最划算。
+   * @why 键里要带属性而不是只带 name：高草的 half=upper/lower、床的
+   *      part=head/foot 在烘焙数据里是**两份不同**的模型，只按 name 查
+   *      两个格子会画成同一份——「两株一样的草叠在一起」就是这么来的。
+   */
+  const paletteKeys = volume.palette.map((state) => stateKey(state))
+
   const at = (x: number, y: number, z: number): string | null => {
     if (x < 0 || y < 0 || z < 0 || x >= sx || y >= sy || z >= sz) return null
     const index = (y * sz + z) * sx + x
     const paletteIndex = volume.data[index] ?? 0
     if (paletteIndex === 0) return null
-    return volume.palette[paletteIndex]?.name ?? null
+    return paletteKeys[paletteIndex] ?? null
   }
 
 

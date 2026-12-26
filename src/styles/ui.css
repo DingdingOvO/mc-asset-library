@@ -826,16 +826,22 @@
 
 /* 预览画布容器。
  *
- * @constraint 必须有 `touch-action: none`：缺了它，手机上落在画布上的拖动会被
- *      浏览器判成"滚动页面"，pointermove 只派发一两次就转成滚动，模型纹丝不动，
- *      页面倒是滚走了。桌面端看不出问题，移动端就是"拖不动"。
+ * @constraint `touch-action: none` 只能落在 .thumb--interactive 上：
+ *      这条规则以前写在 .thumb 本体，于是列表卡片里的缩略画布（非交互、
+ *      只是张静态预览）也禁掉了触摸滚动——手机上手指落在卡片上整页就
+ *      滑不动，必须按在卡片之间的空隙里才能滚，等于列表不可用。
+ *      interactive 的画布确实需要 none：缺了它，落在画布上的拖动会被浏览器
+ *      判成"滚动页面"，pointermove 只派发一两次就转成滚动，模型纹丝不动。
+ *      非交互缩略图反而要显式写 pan-y：交给浏览器默认也行，但显式声明
+ *      交出去的是"竖向滚动权"，横向的后续手势不会被误吞。
  */
 .thumb {
   display: block;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .thumb--interactive {
+  touch-action: none;
   cursor: grab;
 }
 
@@ -843,10 +849,10 @@
   cursor: grabbing;
 }
 
-/* 平面物品不给拖动旋转，光标别暗示"能抓" */
+/* 平面物品不给拖动旋转，但左键拖动现在是真的（平移），光标要如实说 */
 .thumb--static,
 .thumb--static:active {
-  cursor: default;
+  cursor: move;
 }
 
 

@@ -27,6 +27,9 @@ export interface ExportPanelProps {
   rotX: number
   rotY: number
   zoom: number
+  /** 画面平移（短边比例），与预览同一份构图 */
+  panX?: number
+  panY?: number
   light: number
   /** 动态模糊 / 描边强度，与预览共用同一组滑杆 */
   motionBlur?: number
@@ -65,6 +68,14 @@ export interface ExportPanelProps {
  * @constraint 格式清单全部来自 src/lib/export/registry.ts，这个组件不再自带
  *      任何 SOLIDS / FORMATS 常量。以前两处各写一份，结果工作台只有 3 种格式、
  *      模型页有 11 种，同一站里能力对不齐。
+ *
+ * 层次：每组 = 标题 + 若干带标签的参数行 + 一个动作按钮，按使用频率排：
+ *      图片 → 视频 → 3D 文件 → 工程数据。
+ * @constraint chip 只负责「选」，按钮才负责「导出」。上一版把静帧 PNG 的 chip
+ *      做成点了直接导出、又和视频格式混在同一行——用户分不清哪些能点、点了
+ *      会发生什么。统一成「上面选参数、下面一个按钮」之后，每组行为一致。
+ * @constraint 参数行必须有标签（尺寸/背景/格式/时长/帧率）。上一版是一排排
+ *      裸 chip（640px、3s、24fps 各自成行），第一次用的人不知道每排管什么。
  */
 export function ExportPanel({
   id,
@@ -77,6 +88,8 @@ export function ExportPanel({
   rotX,
   rotY,
   zoom,
+  panX = 0,
+  panY = 0,
   light,
   motionBlur = 0,
   outline = 0,
@@ -125,6 +138,8 @@ export function ExportPanel({
       rotX,
       rotY,
       zoom,
+      panX,
+      panY,
       light,
       motionBlur,
       outline,
@@ -147,7 +162,7 @@ export function ExportPanel({
     }),
     [
       id, version, facesAt, nodesAt, sampleAnim, textures, sources,
-      rotX, rotY, zoom, light, motionBlur, outline, fit, display, flat, pivot,
+      rotX, rotY, zoom, panX, panY, light, motionBlur, outline, fit, display, flat, pivot,
       shadow, animated, spin, animKind, cycle, size, fps, duration, backdrop, withAnim,
     ],
   )
@@ -160,6 +175,7 @@ export function ExportPanel({
 
   const solid = solids.find((item) => item.id === solidId) ?? solids[0] ?? null
   const video = videos.find((item) => item.id === videoId) ?? videos[0] ?? null
+  const still = stills.find((item) => item.id === 'still') ?? stills[0] ?? null
   /** 只有 GLB / glTF 有动画通道；OBJ / STL 只能定格 */
   const canAnimate = Boolean(sampleAnim) && (solid?.id === 'glb' || solid?.id === 'gltf')
   /** H.264 没有 alpha，选透明导出就是一块黑底 */
@@ -167,7 +183,7 @@ export function ExportPanel({
 
   const run = async (target: ExportTarget) => {
     if (busy) return
-    setBusy(target.label)
+    setBusy(target.id)
     setProgress(0)
     setError(null)
     try {
@@ -197,50 +213,203 @@ export function ExportPanel({
 
   const disabled = Boolean(busy)
   const durationLabel = sampleAnim ? `${duration}s · ${fps}fps` : '静态模型没有骨骼动画'
+  const busyLabel = `导出中 ${Math.round(progress * 100)}%`
 
   return (
     <div className="dl">
-      <div className="dl__group">
-        <div className="dl__title">
-          3D 文件
-          <span className="dl__note">{solid?.hint ?? '这个对象没有可导出的几何'}</span>
+      {/*
+        图片：最常用的动作放最前面。一个按钮 + 输出参数行（尺寸/背景），
+        这两个参数同时管着视频组——改一处，两边一起生效。
+      */}
+      {still && (
+        <div className="dl__group">
+          <div className="dl__title">
+            图片
+            <span className="dl__note">当前角度的静帧 PNG</span>
+          </div>
+          <div className="dl__opts">
+            <span className="dl__opt">尺寸</span>
+            {MODEL_SIZES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="chip"
+                aria-pressed={size === item}
+                disabled={disabled}
+                onClick={() => setSize(item)}
+              >
+                {item}px
+              </button>
+            ))}
+          </div>
+          <div className="dl__opts">
+            <span className="dl__opt">背景</span>
+            {BACKDROPS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="chip chip--swatch"
+                aria-pressed={backdrop === item.id}
+                disabled={disabled}
+                onClick={() => setBackdrop(item.id)}
+              >
+                <i style={{ background: item.color ?? 'transparent' }} />
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="dl__btn dl__btn--wide dl__btn--primary"
+            disabled={disabled}
+            onClick={() => still && void run(still)}
+          >
+            {busy === still.id ? busyLabel : `导出 ${still.label}`}
+            <span>{size}×{size} · {backdrop === 'none' ? '透明' : '纯色'}</span>
+          </button>
         </div>
-        <div className="dl__grid dl__grid--4">
-          {solids.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="chip"
-              aria-pressed={solid?.id === item.id}
-              title={item.hint}
-              disabled={disabled}
-              onClick={() => setSolidId(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+      )}
+
+      {/*
+        视频：格式 / 时长 / 帧率三行参数 + 一个按钮。
+        尺寸与背景沿用「图片」组的选择——同一份输出参数管两件事。
+      */}
+      {videos.length > 0 && (
+        <div className="dl__group">
+          <div className="dl__title">
+            视频
+            <span className="dl__note">
+              {animated ? (animKind === 'texture' ? '贴图动画 · 逐帧换图' : '骨骼动作 · 相机固定') : '转台 · 360° 旋转'}
+            </span>
+          </div>
+          <div className="dl__opts">
+            <span className="dl__opt">格式</span>
+            {videos.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="chip"
+                aria-pressed={video?.id === item.id}
+                title={item.hint}
+                disabled={disabled}
+                onClick={() => pickVideo(item)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="dl__opts">
+            <span className="dl__opt">时长</span>
+            {MODEL_DURATIONS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="chip"
+                aria-pressed={duration === item}
+                disabled={disabled}
+                onClick={() => setDuration(item)}
+              >
+                {item}s
+              </button>
+            ))}
+          </div>
+          <div className="dl__opts">
+            <span className="dl__opt">帧率</span>
+            {MODEL_RATES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="chip"
+                aria-pressed={fps === item}
+                disabled={disabled}
+                onClick={() => setFps(item)}
+              >
+                {item}fps
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="dl__btn dl__btn--wide"
+            disabled={disabled || !video}
+            onClick={() => video && void run(video)}
+          >
+            {busy === video?.id ? busyLabel : `导出 ${video?.label ?? '视频'}`}
+            <span>{size}×{size} · {duration}s · {fps}fps</span>
+          </button>
+          {busy === video?.id && (
+            <div className="dl__bar">
+              <i style={{ width: `${Math.max(4, progress * 100)}%` }} />
+            </div>
+          )}
+          <p className="dl__hint">
+            {video?.hint}
+            {!videoAlpha && backdrop === 'none' ? ' · 请选一个幕布' : ''}
+            {` · 尺寸与背景沿用「图片」组的设置`}
+          </p>
+          {!videos.some((item) => item.id === 'mp4') && (
+            <p className="dl__hint">当前浏览器不支持 WebCodecs，MP4 不可用，请改用 WebP / APNG。</p>
+          )}
         </div>
-        <label className={`dl__check${canAnimate ? '' : ' dl__check--off'}`}>
-          <input
-            type="checkbox"
-            checked={withAnim && canAnimate}
-            disabled={disabled || !canAnimate}
-            onChange={(event) => setWithAnim(event.target.checked)}
-          />
-          包含动作
-          <span>{canAnimate ? `${durationLabel} 骨骼关键帧` : solid?.id === 'obj' || solid?.id === 'stl' ? 'OBJ / STL 没有动画通道，只能定格' : durationLabel}</span>
-        </label>
-        <button
-          type="button"
-          className="dl__btn dl__btn--wide"
-          disabled={disabled || !solid}
-          onClick={() => solid && void run(solid)}
-        >
-          导出 {solid?.label ?? '3D'}
-          <span>{canAnimate ? '骨骼 + 贴图' : '几何 + 贴图'}</span>
-        </button>
-        {data.length > 0 && (
-          <div className="dl__row">
+      )}
+
+      {/*
+        3D 文件：格式 + 动作开关 + 按钮。
+      */}
+      {solids.length > 0 && (
+        <div className="dl__group">
+          <div className="dl__title">
+            3D 文件
+            <span className="dl__note">{solid?.hint ?? '这个对象没有可导出的几何'}</span>
+          </div>
+          <div className="dl__opts">
+            <span className="dl__opt">格式</span>
+            {solids.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="chip"
+                aria-pressed={solid?.id === item.id}
+                title={item.hint}
+                disabled={disabled}
+                onClick={() => setSolidId(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <label className={`dl__check${canAnimate ? '' : ' dl__check--off'}`}>
+            <input
+              type="checkbox"
+              checked={withAnim && canAnimate}
+              disabled={disabled || !canAnimate}
+              onChange={(event) => setWithAnim(event.target.checked)}
+            />
+            包含动作
+            <span>{canAnimate ? `${durationLabel} 骨骼关键帧` : solid?.id === 'obj' || solid?.id === 'stl' ? 'OBJ / STL 没有动画通道，只能定格' : durationLabel}</span>
+          </label>
+          <button
+            type="button"
+            className="dl__btn dl__btn--wide"
+            disabled={disabled || !solid}
+            onClick={() => solid && void run(solid)}
+          >
+            {busy === solid?.id ? busyLabel : `导出 ${solid?.label ?? '3D'}`}
+            <span>{canAnimate ? '骨骼 + 贴图' : '几何 + 贴图'}</span>
+          </button>
+        </div>
+      )}
+
+      {/*
+        工程数据：贴图 / 源文件 / 全部打包。按钮本身就是动作，不需要选中态。
+      */}
+      {data.length > 0 && (
+        <div className="dl__group">
+          <div className="dl__title">
+            工程数据
+            <span className="dl__note">拼回工程用的原料</span>
+          </div>
+          <div className="dl__opts">
             {data.map((item) => (
               <button
                 key={item.id}
@@ -255,137 +424,17 @@ export function ExportPanel({
               </button>
             ))}
           </div>
-        )}
-      </div>
-
-      <div className="dl__group">
-        <div className="dl__title">
-          {animated ? (animKind === 'texture' ? '贴图动画' : '骨骼动作') : '转台'}
-          <span className="dl__note">
-            {animated
-              ? animKind === 'texture'
-                ? '.mcmeta 逐帧换图 · 相机固定'
-                : 'setupAnim 逐帧摆姿势 · 相机固定'
-              : '静态模型 · 360° 旋转'}
-          </span>
         </div>
+      )}
 
-        <div className="dl__grid">
-          {videos.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="chip"
-              aria-pressed={video?.id === item.id}
-              title={item.hint}
-              disabled={disabled}
-              onClick={() => pickVideo(item)}
-            >
-              {item.label}
-            </button>
-          ))}
-          {stills.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="chip"
-              title={item.hint}
-              disabled={disabled}
-              onClick={() => void run(item)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="dl__grid">
-          {BACKDROPS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="chip chip--swatch"
-              aria-pressed={backdrop === item.id}
-              title={item.id === 'none' && !videoAlpha ? `${video?.label ?? 'MP4'} 不支持透明通道` : undefined}
-              disabled={disabled || (item.id === 'none' && !videoAlpha)}
-              onClick={() => setBackdrop(item.id)}
-            >
-              <i style={{ background: item.color ?? 'transparent' }} />
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="dl__grid">
-          {MODEL_DURATIONS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="chip"
-              aria-pressed={duration === item}
-              disabled={disabled}
-              onClick={() => setDuration(item)}
-            >
-              {item}s
-            </button>
-          ))}
-          {MODEL_SIZES.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="chip"
-              aria-pressed={size === item}
-              disabled={disabled}
-              onClick={() => setSize(item)}
-            >
-              {item}px
-            </button>
-          ))}
-        </div>
-
-        <div className="dl__grid">
-          {MODEL_RATES.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="chip"
-              aria-pressed={fps === item}
-              disabled={disabled}
-              onClick={() => setFps(item)}
-            >
-              {item}fps
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          className="dl__btn dl__btn--wide dl__btn--primary"
-          disabled={disabled || !video}
-          onClick={() => video && void run(video)}
-        >
-          {busy ? `导出中 ${Math.round(progress * 100)}%` : `导出 ${video?.label ?? '视频'}`}
-        </button>
-        {busy && (
-          <div className="dl__bar">
-            <i style={{ width: `${Math.max(4, progress * 100)}%` }} />
-          </div>
-        )}
-        <p className="dl__hint">
-          {video?.hint}
-          {!videoAlpha && backdrop === 'none' ? ' · 请选一个幕布' : ''}
+      {error && (
+        <p className="notice notice--error" role="alert">
+          导出失败：{error}
+          <button type="button" className="notice__close" onClick={() => setError(null)} aria-label="关闭">
+            ×
+          </button>
         </p>
-        {!videos.some((item) => item.id === 'mp4') && (
-          <p className="dl__hint">当前浏览器不支持 WebCodecs，MP4 不可用，请改用 WebP / APNG。</p>
-        )}
-        {error && (
-          <p className="notice notice--error" role="alert">
-            导出失败：{error}
-            <button type="button" className="notice__close" onClick={() => setError(null)} aria-label="关闭">
-              ×
-            </button>
-          </p>
-        )}
-      </div>
+      )}
     </div>
   )
 }

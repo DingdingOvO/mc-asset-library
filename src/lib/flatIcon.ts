@@ -77,13 +77,15 @@ export function paintFlat(
   width: number,
   height: number,
   zoom = 1,
+  panX = 0,
+  panY = 0,
 ): boolean {
   const image = images.get(url)
   if (!image) return false
   const unit = Math.max(1, Math.round((Math.min(width, height) * ICON_FRACTION * zoom) / 16))
   const side = unit * 16
-  const x = Math.round((width - side) / 2)
-  const y = Math.round((height - side) / 2)
+  const x = Math.round((width - side) / 2 + panX * Math.min(width, height))
+  const y = Math.round((height - side) / 2 + panY * Math.min(width, height))
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(image, x, y, side, side)
   ctx.imageSmoothingEnabled = true

@@ -87,6 +87,12 @@ export interface ViewState {
   rotY: number
   /** 1 是铺满，>1 放大 */
   zoom: number
+  /**
+   * 画面平移（短边长的比例，正 = 向右/下）。拖动平移/双指拖动改的就是它。
+   * @why 详情页的构图中心原来被钉死在枢轴上，想看某个角落只能放大到贴边。
+   */
+  panX: number
+  panY: number
   /** 光照倍率 */
   light: number
   /** 动态模糊 0..1 */
@@ -324,6 +330,18 @@ export function ModelView({
     zoomLocal.current = view?.zoom ?? 1
   }, [view?.zoom])
 
+  /**
+   * 平移的本地值，与 zoomLocal 同一套理由：拖动每一帧都要立刻生效，
+   * 父组件的 state 回流太慢，连续 pointermove 会拿同一个旧基准。
+   */
+  const panLocal = useRef<[number, number]>([view?.panX ?? 0, view?.panY ?? 0])
+  useEffect(() => {
+    panLocal.current = [view?.panX ?? 0, view?.panY ?? 0]
+  }, [view?.panX, view?.panY])
+
+  /** 平移幅度上限（短边比例）：挪出整幅画面就再也找不到模型了 */
+  const PAN_MAX = 1.2
+
   const applyZoom = (next: number) => {
     const value = clamp(next, ZOOM_MIN, ZOOM_MAX)
     if (Math.abs(value - zoomLocal.current) < 0.002) return
@@ -332,11 +350,33 @@ export function ModelView({
       rotX: spin.current.rx,
       rotY: spin.current.ry,
       zoom: value,
+      panX: 0,
+      panY: 0,
       light: 1,
       blur: 0,
       outline: 0,
     }
     onViewChange?.({ ...live, zoom: value })
+  }
+
+  /** 平移到指定位置（比例单位），双击复位与外部同步都走这里 */
+  const applyPan = (nextX: number, nextY: number) => {
+    const x = clamp(nextX, -PAN_MAX, PAN_MAX)
+    const y = clamp(nextY, -PAN_MAX, PAN_MAX)
+    if (Math.abs(x - panLocal.current[0]) < 1e-4 && Math.abs(y - panLocal.current[1]) < 1e-4) return
+    panLocal.current = [x, y]
+    const live = viewLive.current ?? {
+      rotX: spin.current.rx,
+      rotY: spin.current.ry,
+      zoom: 1,
+      panX: x,
+      panY: y,
+      light: 1,
+      blur: 0,
+      outline: 0,
+    }
+    onViewChange?.({ ...live, panX: x, panY: y })
+    dirty.current = true
   }
 
   /**
@@ -592,7 +632,7 @@ export function ModelView({
    */
   useEffect(() => {
     dirty.current = true
-  }, [view?.zoom, view?.light, view?.blur, view?.outline, speed])
+  }, [view?.zoom, view?.panX, view?.panY, view?.light, view?.blur, view?.outline, speed])
 
   /**
    * @constraint 改 canvas.width/height 会清空整张位图，必须补一帧：
@@ -609,6 +649,9 @@ export function ModelView({
     reported.current = { x: baseRx, y: baseRy }
     pointers.current.clear()
     pinch.current = null
+    panPointer.current = null
+    panLast.current = null
+    panLocal.current = [0, 0]
     trailFresh.current = true
     dirty.current = true
   }, [subject, baseRx, baseRy])
@@ -714,7 +757,7 @@ export function ModelView({
       if (isFlat) {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, outW, outH)
-        if (flatUrl) paintFlat(ctx, flatUrl, outW, outH, live?.zoom ?? 1)
+        if (flatUrl) paintFlat(ctx, flatUrl, outW, outH, live?.zoom ?? 1, live?.panX ?? 0, live?.panY ?? 0)
         trailFresh.current = false
         return
       }
@@ -774,6 +817,8 @@ export function ModelView({
         version,
         supersample: interactive ? (lowRes.current ? 1 : quality.current.ss) : restSupersample,
         zoom: live?.zoom ?? 1,
+        panX: live?.panX ?? 0,
+        panY: live?.panY ?? 0,
         light: live?.light ?? 1,
         motionBlur: (live?.blur ?? 0) * activity.current,
         outline: live?.outline ?? 0,
@@ -813,7 +858,7 @@ export function ModelView({
       lastReport = now
       const yaw = normalizeYaw(ry)
       reported.current = { x: rx, y: yaw }
-      const live = viewLive.current ?? { rotX: rx, rotY: yaw, zoom: 1, light: 1, blur: 0, outline: 0 }
+      const live = viewLive.current ?? { rotX: rx, rotY: yaw, zoom: 1, panX: 0, panY: 0, light: 1, blur: 0, outline: 0 }
       onViewChange({ ...live, rotX: rx, rotY: yaw })
     }
 
@@ -970,13 +1015,59 @@ export function ModelView({
   /** 松手/停止时把最终角度交出去，别让导出面板拿着节流窗口内的旧值 */
   const flush = () => {
     const yaw = normalizeYaw(spin.current.ry)
-    const live = viewLive.current ?? { rotX: spin.current.rx, rotY: yaw, zoom: 1, light: 1, blur: 0, outline: 0 }
+    const live = viewLive.current ?? { rotX: spin.current.rx, rotY: yaw, zoom: 1, panX: 0, panY: 0, light: 1, blur: 0, outline: 0 }
     reported.current = { x: spin.current.rx, y: yaw }
     onViewChange?.({ ...live, rotX: spin.current.rx, rotY: yaw })
   }
 
+  /**
+   * 单指/单键拖动是旋转还是平移。
+   *
+   * @why 详情页原来只有「旋转 + 缩放」：构图中心钉死在枢轴上，想看某个细节
+   *      只能把模型放大到贴边。平移把「整个画面都能动」补齐——
+   *      桌面端右键/中键/Shift 拖动，触屏双指拖动，平面物品（不能旋转）
+   *      的左键拖动也走平移，所有对象一视同仁。
+   */
+  const panPointer = useRef<number | null>(null)
+  const panLast = useRef<{ x: number; y: number } | null>(null)
+  /** 双指捏合的质心：缩放的同时跟着质心平移，跟手机地图一个手感 */
+  const pinchCenter = useRef<{ x: number; y: number } | null>(null)
+
+  const wantsPan = (event: React.PointerEvent<HTMLDivElement>): boolean => {
+    if (event.button === 1 || event.button === 2) return true
+    if (event.shiftKey && event.pointerType === 'mouse') return true
+    // 平面物品关掉了旋转，左键拖动不该没反应——给平移
+    if (!dragRotate && event.button === 0) return true
+    return false
+  }
+
+  /** 像素位移 → 比例平移。CSS 尺寸从 holder 现量，DPR 变化后依然准 */
+  const panByPixels = (dx: number, dy: number) => {
+    const node = holderRef.current
+    const short = node ? Math.max(1, Math.min(node.clientWidth, node.clientHeight)) : 256
+    applyPan(panLocal.current[0] + dx / short, panLocal.current[1] + dy / short)
+  }
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!interactive || !dragRotate) return
+    if (!interactive) return
+    if (wantsPan(event)) {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      panPointer.current = event.pointerId
+      panLast.current = { x: event.clientX, y: event.clientY }
+      if (pointers.current.size >= 2) {
+        const [a, b] = [...pointers.current.values()]
+        if (a && b) {
+          pinchCenter.current = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+          pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: zoomLocal.current }
+        }
+        spin.current.mode = 'idle'
+        spin.current.vrx = 0
+        spin.current.vry = 0
+      }
+      return
+    }
+    if (!dragRotate) return
     event.currentTarget.setPointerCapture(event.pointerId)
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
 
@@ -992,7 +1083,10 @@ export function ModelView({
      */
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()]
-      if (a && b) pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: zoomLocal.current }
+      if (a && b) {
+        pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: zoomLocal.current }
+        pinchCenter.current = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      }
       spin.current.mode = 'idle'
       spin.current.vrx = 0
       spin.current.vry = 0
@@ -1006,12 +1100,27 @@ export function ModelView({
     tracked.x = event.clientX
     tracked.y = event.clientY
 
-    // 双指：只做缩放，不动角度
+    // 双指：缩放（按距离）+ 平移（按质心位移），一套手势同时管两件事
     if (pinch.current && pointers.current.size >= 2) {
       const [a, b] = [...pointers.current.values()]
       if (!a || !b) return
       const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1
       applyZoom(pinch.current.zoom * (dist / pinch.current.dist))
+      if (pinchCenter.current) {
+        const cx = (a.x + b.x) / 2
+        const cy = (a.y + b.y) / 2
+        panByPixels(cx - pinchCenter.current.x, cy - pinchCenter.current.y)
+        pinchCenter.current = { x: cx, y: cy }
+      }
+      return
+    }
+
+    // 平移手势：单指针（右键/中键/Shift/平面物品左键）
+    if (panPointer.current === event.pointerId) {
+      if (panLast.current) {
+        panByPixels(event.clientX - panLast.current.x, event.clientY - panLast.current.y)
+        panLast.current = { x: event.clientX, y: event.clientY }
+      }
       return
     }
 
@@ -1073,6 +1182,14 @@ export function ModelView({
     const had = pointers.current.delete(event.pointerId)
     if (!had) return
     pinch.current = null
+    if (panPointer.current === event.pointerId) {
+      panPointer.current = null
+      panLast.current = null
+      pinchCenter.current = null
+      flush()
+      return
+    }
+    pinchCenter.current = null
 
     if (pointers.current.size === 0) {
       pending.current = null
@@ -1113,7 +1230,16 @@ export function ModelView({
     if (!interactive) return
     snapOrbit(spin.current, baseRx, baseRy)
     applyZoom(1)
+    applyPan(0, 0)
     dirty.current = true
+  }
+
+  /**
+   * 右键拖动是平移手势，松开时的 contextmenu 菜单会盖在画布上——
+   * 平移用的就是这块区域，菜单弹出来等于手势的「结束」被劫走。
+   */
+  const onContextMenu = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (interactive) event.preventDefault()
   }
 
   return (
@@ -1127,6 +1253,7 @@ export function ModelView({
       onPointerCancel={endPointer}
       onLostPointerCapture={endPointer}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
     >
       <canvas
         ref={canvasRef}

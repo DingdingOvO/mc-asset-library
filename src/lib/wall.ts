@@ -324,22 +324,47 @@ export interface WallResult {
   used: number
 }
 
+/** 一格在墙面上的位置与画法（不含动画状态） */
+interface WallCell {
+  x: number
+  y: number
+  /** 变体池里的第几摞（挑了哪种纹理） */
+  stack: number
+  /** 亮度档（抖动用） */
+  level: number
+  /** 90° 旋转档 */
+  turn: number
+  /** 水平镜像 */
+  flip: boolean
+  /** 交错动画的波次：左上先动、右下后动 */
+  wave: number
+}
+
+/** 铺好的一面墙：格子表 + 变体池，画静态帧和画动画帧共用这一份 */
+export interface PreparedWall {
+  options: WallOptions
+  cells: WallCell[]
+  stacks: HTMLCanvasElement[][]
+  cols: number
+  rows: number
+  /** 参与纹理的平均亮度，砖缝深度跟着走 */
+  luma: number
+  used: number
+}
+
 /**
- * 把一面墙画进 canvas。
+ * 把「哪些格子画什么」先算成一张表。
  *
- * @constraint 会重设 canvas 的 width/height，等于清空画布；调用方不要先画别的东西。
+ * @why 静态导出、预览、动画导出都要走同一份布局：随机数的消耗顺序在这里
+ *      定死（抖动 → 选池 → 旋转 → 镜像），同一个种子在任何出口都是同一面墙，
+ *      「配置文件读回来是同一面墙」的承诺才成立。动画只在这张表上叠
+ *      逐格的透明度/缩放/位移，不动布局本身。
  */
-export async function renderWall(
-  canvas: HTMLCanvasElement,
+export async function prepareWall(
   options: WallOptions,
   textureSrc: (id: string) => string,
-): Promise<WallResult> {
+): Promise<PreparedWall | null> {
   const { width, height, cell } = options
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return { cols: 0, rows: 0, used: 0 }
-
   const ids = options.textures.length > 0 ? options.textures : ['block/stone']
   const loaded = await Promise.all(
     ids.map(async (id) => {
@@ -349,58 +374,74 @@ export async function renderWall(
     }),
   )
   const pools = loaded.filter((item): item is { url: string; image: HTMLImageElement } => item !== null)
-  if (pools.length === 0) return { cols: 0, rows: 0, used: 0 }
+  if (pools.length === 0) return null
 
   const stacks = pools.map((item) => variantsOf(item.url, item.image))
   const cols = Math.ceil(width / cell)
   const rows = Math.ceil(height / cell)
   const rand = random(options.seed || 1)
 
-  /**
-   * @constraint 每一格都落在 (col*cell, row*cell) 上，不偏移。
-   *      错缝砌筑看着像砖墙，但整面墙的缝就再也对不齐，人眼盯着会一直觉得歪；
-   *      背景墙是给人当底图用的，整齐比"像砖墙"重要。
-   */
-  ctx.imageSmoothingEnabled = false
+  const cells: WallCell[] = []
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       // 抖动按"档"算：0.11 是一档，最多上下各两档
       const spread = options.jitter / 0.11
-      const levelIndex = options.jitter > 0
+      const level = options.jitter > 0
         ? Math.max(0, Math.min(LEVELS.length - 1, 2 + Math.round((rand() - 0.5) * 2 * spread)))
         : 2
-      const stack = stacks[Math.floor(rand() * stacks.length)]!
-      const level = stack[levelIndex]!
-      const x = col * cell
-      const y = row * cell
+      const stack = Math.floor(rand() * stacks.length)
       const turn = options.rotate ? Math.floor(rand() * 4) : 0
       const flip = options.mirror && rand() < 0.5
-
-      if (turn === 0 && !flip) {
-        ctx.drawImage(level, x, y, cell, cell)
-        continue
-      }
-      ctx.save()
-      ctx.translate(x + cell / 2, y + cell / 2)
-      if (turn !== 0) ctx.rotate((turn * Math.PI) / 2)
-      if (flip) ctx.scale(-1, 1)
-      ctx.drawImage(level, -cell / 2, -cell / 2, cell, cell)
-      ctx.restore()
+      cells.push({
+        x: col * cell,
+        y: row * cell,
+        stack,
+        level,
+        turn,
+        flip,
+        wave: (col / cols + row / rows) * 0.5,
+      })
     }
   }
 
-  /**
-   * 砖缝。
-   * @why 一种方块铺满时，相邻两格的纹理一模一样，不留缝就分不出"一块砖"，
-   *      看起来像一张拉伸的贴图。压一圈暗边之后整面墙才有砌筑感。
-   * @constraint 用半透明黑而不是纯黑：纯黑在高光材质（金块、铁块）上会像网格线。
-   */
+  const luma = pools.reduce((sum, item) => sum + meanLuma(item.url, item.image), 0) / pools.length
+  return { options, cells, stacks, cols, rows, luma, used: pools.length }
+}
+
+/** 画一格（含旋转/镜像），动画状态由调用方通过 alpha/scale/dy 传入 */
+function paintCell(
+  ctx: CanvasRenderingContext2D,
+  cell: WallCell,
+  stacks: HTMLCanvasElement[][],
+  size: number,
+  alpha: number,
+  scale: number,
+  dy: number,
+): void {
+  const level = stacks[cell.stack]?.[cell.level]
+  if (!level) return
+  const half = (size * scale) / 2
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.translate(cell.x + size / 2, cell.y + size / 2 + dy)
+  if (cell.turn !== 0) ctx.rotate((cell.turn * Math.PI) / 2)
+  if (cell.flip) ctx.scale(-1, 1)
+  ctx.drawImage(level, -half, -half, size * scale, size * scale)
+  ctx.restore()
+}
+
+/** 砖缝 / 色调 / 暗角三道后处理，静态帧与动画帧共用 */
+function paintOverlays(ctx: CanvasRenderingContext2D, prepared: PreparedWall): void {
+  const { options, cols, rows, luma } = prepared
+  const { width, height, cell } = options
   if (options.gap > 0) {
     /**
-     * @constraint 透明度跟着方块亮度走：亮底用 0.1 左右的细线，暗底才压到 0.34。
-     *      固定 0.32 的话，雪块和方解石会被切成稿纸。
+     * 砖缝。
+     * @why 一种方块铺满时，相邻两格的纹理一模一样，不留缝就分不出"一块砖"，
+     *      看起来像一张拉伸的贴图。压一圈暗边之后整面墙才有砌筑感。
+     * @constraint 用半透明黑而不是纯黑：纯黑在高光材质（金块、铁块）上会像网格线。
+     *      透明度跟着方块亮度走：亮底 0.1 的细线，暗底才压到 0.34。
      */
-    const luma = pools.reduce((sum, item) => sum + meanLuma(item.url, item.image), 0) / pools.length
     const alpha = Math.min(0.34, Math.max(0.06, 0.06 + (0.3 * (255 - luma)) / 255))
     ctx.strokeStyle = `rgba(0, 0, 0, ${alpha.toFixed(3)})`
     ctx.lineWidth = options.gap
@@ -441,8 +482,121 @@ export async function renderWall(
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
   }
+}
 
-  return { cols, rows, used: pools.length }
+/**
+ * 动画效果。`fade` 是整幅淡入淡出，`pop` 是逐格交错浮现（变小→到位），
+ * `fall` 是逐格从画面上方掉进格位。出场一律是入场的反演，首尾两端
+ * 都回到"什么都没有"，循环播放不跳帧。
+ */
+export type WallEffect = 'fade' | 'pop' | 'fall'
+
+export const WALL_EFFECTS: { id: WallEffect; zh: string; hint: string }[] = [
+  { id: 'fade', zh: '淡入淡出', hint: '整幅先淡入、停住、再淡出，最稳的一档' },
+  { id: 'pop', zh: '交错浮现', hint: '方块按对角波次错开，缩小着淡入再缩小着退场' },
+  { id: 'fall', zh: '方块掉落', hint: '方块从画面上方掉进各自格位，退场时向下掉出' },
+]
+
+/**
+ * 把一面墙画进 canvas（静态）。
+ *
+ * @constraint 会重设 canvas 的 width/height，等于清空画布；调用方不要先画别的东西。
+ */
+export async function renderWall(
+  canvas: HTMLCanvasElement,
+  options: WallOptions,
+  textureSrc: (id: string) => string,
+): Promise<WallResult> {
+  const { width, height, cell } = options
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return { cols: 0, rows: 0, used: 0 }
+
+  const prepared = await prepareWall(options, textureSrc)
+  if (!prepared) return { cols: 0, rows: 0, used: 0 }
+
+  /**
+   * @constraint 每一格都落在 (col*cell, row*cell) 上，不偏移。
+   *      错缝砌筑看着像砖墙，但整面墙的缝就再也对不齐，人眼盯着会一直觉得歪；
+   *      背景墙是给人当底图用的，整齐比"像砖墙"重要。
+   */
+  ctx.imageSmoothingEnabled = false
+  for (const cellInfo of prepared.cells) {
+    paintCell(ctx, cellInfo, prepared.stacks, cell, 1, 1, 0)
+  }
+  paintOverlays(ctx, prepared)
+
+  return { cols: prepared.cols, rows: prepared.rows, used: prepared.used }
+}
+
+/**
+ * 动画时间轴的构成：入场段 → 停留段 → 出场段。
+ * 停留段给观感一个"站稳了"的节拍，也让循环点两端都有空帧。
+ */
+const IN_PORTION = 0.4
+const OUT_PORTION = 0.3
+/** 波次的最大错开量：最后一格开始动时，第一格还没走完 */
+const WAVE_SPREAD = 0.55
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+/** easeOut：落格的那一下要"先快后缓"，直线的匀速落法看着像电梯 */
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
+
+/**
+ * 画动画的一帧（t 秒，duration 总秒数）。
+ *
+ * @constraint 出入口两端必须都是"空画面"：循环播放的接缝才不跳帧。
+ *      出场是入场的反演（淡出的 alpha 曲线倒过来、掉落反向），不是另写一套。
+ */
+export function paintWallFrame(
+  ctx: CanvasRenderingContext2D,
+  prepared: PreparedWall,
+  t: number,
+  duration: number,
+  effect: WallEffect,
+): void {
+  const { cell, width, height } = prepared.options
+  ctx.clearRect(0, 0, width, height)
+  ctx.imageSmoothingEnabled = false
+  const p = duration > 0 ? clamp01(t / duration) : 1
+
+  for (const item of prepared.cells) {
+    let alpha = 1
+    let scale = 1
+    let dy = 0
+    if (p < IN_PORTION) {
+      // 入场：全局进度折算成本格的局部进度（按波次错开）
+      const q = (p / IN_PORTION - item.wave * WAVE_SPREAD) / (1 - WAVE_SPREAD)
+      const local = clamp01(q)
+      if (effect === 'fade') {
+        alpha = local
+      } else if (effect === 'pop') {
+        alpha = local
+        scale = 0.55 + 0.45 * easeOut(local)
+      } else {
+        alpha = Math.min(1, local * 2.2)
+        dy = -(1 - easeOut(local)) * cell * 2.5
+      }
+    } else if (p > 1 - OUT_PORTION) {
+      // 出场：同一条局部进度曲线反着用
+      const q = ((p - (1 - OUT_PORTION)) / OUT_PORTION - item.wave * WAVE_SPREAD) / (1 - WAVE_SPREAD)
+      const local = clamp01(q)
+      if (effect === 'fade') {
+        alpha = 1 - local
+      } else if (effect === 'pop') {
+        alpha = 1 - local
+        scale = 1 - 0.45 * local
+      } else {
+        alpha = Math.max(0, 1 - local * 2.2)
+        dy = local * local * cell * 2.5
+      }
+    }
+    if (alpha <= 0.01) continue
+    paintCell(ctx, item, prepared.stacks, cell, alpha, scale, dy)
+  }
+
+  paintOverlays(ctx, prepared)
 }
 
 /** 按长边和比例算实际像素尺寸 */

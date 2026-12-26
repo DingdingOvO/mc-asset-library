@@ -106,6 +106,16 @@ export interface ProjectOptions {
   /** 额外缩放，>1 放大 */
   zoom?: number
   /**
+   * 画面平移（单位：短边长的比例，正 = 向右/下）。
+   * @why 详情页只给「旋转 + 缩放」时，模型能转能放大，但构图中心永远被钉死
+   *      在枢轴上——用户想看模型的某个角落，唯一办法是放大到贴边。
+   *      平移让「整个画面都能动」：拖动改角度、滚轮改大小、平移改落点。
+   * @constraint 单位必须是「短边的比例」而不是像素：预览 320px、导出 2048px，
+   *      同一个 panX=0.2 在两边是同一份构图；按像素存，导出时模型会跳回中心。
+   */
+  panX?: number
+  panY?: number
+  /**
    * 光照强度倍率，1 是默认档。
    * @why 深色模型（黑曜石、凋灵骷髅）在默认档下糊成一团，用户希望能提亮；
    *      同一套几何不该为此再写一个渲染器，乘一个系数就够。
@@ -352,6 +362,8 @@ export function projectFaces(faces: Face3D[], options: ProjectOptions): ProjectR
   const short = Math.min(width, height)
   const fit = options.fit ?? 'block'
   const zoom = options.zoom ?? 1
+  const panX = options.panX ?? 0
+  const panY = options.panY ?? 0
   // @constraint 上限压到 1.45：再往上调，白色方块会整片过曝成纯白，纹理全糊
   const gain = Math.min(1.45, Math.max(0.45, options.light ?? 1))
 
@@ -434,8 +446,8 @@ export function projectFaces(faces: Face3D[], options: ProjectOptions): ProjectR
     const bias = face.bias ?? 0
     for (let i = 0; i < 4; i += 1) {
       const p = pts[i]!
-      const x = width / 2 + (p[0]! - centerX) * k
-      const y = height / 2 - (p[1]! - centerY) * k
+      const x = width / 2 + panX * short + (p[0]! - centerX) * k
+      const y = height / 2 + panY * short - (p[1]! - centerY) * k
       if (x < boxX0) boxX0 = x
       if (x > boxX1) boxX1 = x
       if (y < boxY0) boxY0 = y
@@ -723,6 +735,8 @@ function paintGpu(
         span: camera.span,
         center: [camera.centerX, camera.centerY],
         zoom: options.zoom ?? 1,
+        panX: options.panX ?? 0,
+        panY: options.panY ?? 0,
         light: options.light ?? 1,
       },
       options.version,

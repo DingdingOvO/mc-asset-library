@@ -67,6 +67,9 @@ export interface ModelSubject {
   rotX: number
   rotY: number
   zoom: number
+  /** 画面平移（短边比例），与预览共用同一份构图 */
+  panX?: number
+  panY?: number
   light: number
   motionBlur: number
   outline: number
@@ -171,7 +174,7 @@ function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, p
    */
   if (subject.flat) {
     const url = flatSource(faces, subject.version)
-    if (url && paintFlat(ctx, url, subject.size, subject.size, subject.zoom)) return
+    if (url && paintFlat(ctx, url, subject.size, subject.size, subject.zoom, subject.panX ?? 0, subject.panY ?? 0)) return
   }
   drawScene(ctx, {
     faces,
@@ -179,6 +182,8 @@ function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, p
     rotX: subject.rotX,
     rotY: spinAt(subject, t),
     zoom: subject.zoom,
+    panX: subject.panX ?? 0,
+    panY: subject.panY ?? 0,
     light: subject.light,
     motionBlur: subject.motionBlur,
     outline: subject.outline,
@@ -193,7 +198,18 @@ function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, p
     // 首帧清掉拖尾历史，否则上次预览的残影会进入第一帧
     resetTrail: t === 0,
     frame: plan?.frame ?? null,
-    shadowBox: plan?.shadowBox,
+    /**
+     * 阴影盒跟着平移走。plan 是按「居中」算的，平移不挪影子的话
+     * 模型走了、影子留在原地，一眼假。
+     */
+    shadowBox: plan?.shadowBox
+      ? {
+          x0: plan.shadowBox.x0 + (subject.panX ?? 0) * subject.size,
+          x1: plan.shadowBox.x1 + (subject.panX ?? 0) * subject.size,
+          y0: plan.shadowBox.y0 + (subject.panY ?? 0) * subject.size,
+          y1: plan.shadowBox.y1 + (subject.panY ?? 0) * subject.size,
+        }
+      : undefined,
   })
 }
 
