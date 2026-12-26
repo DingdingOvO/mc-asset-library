@@ -296,6 +296,45 @@
   border-top: 0;
 }
 
+/*
+ * 可折叠的视角面板。
+ *
+ * @why 机位滑杆整块常驻时把属性表、状态、音效、导出全部挤到滚动线以下，
+ *      而视角靠拖动/滚轮/双指就能调，滑杆只在「精确对角度」时才用。
+ *      与导出面板同款交互：summary 显示当前机位一行字，展开后滑杆全在。
+ */
+.viewctl-fold {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.viewctl-fold > summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.viewctl-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.viewctl-fold > summary::after {
+  content: '展开';
+  color: var(--text-subtle);
+  font-size: 11px;
+}
+
+.viewctl-fold[open] > summary::after {
+  content: '收起';
+}
+
+.viewctl-fold[open] .viewctl {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .dl__group {
   display: flex;
   flex-direction: column;

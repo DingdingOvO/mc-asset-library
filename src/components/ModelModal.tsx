@@ -321,123 +321,130 @@ export function ModelModal({
             {subtitle && <div className="modal__subtitle">{subtitle}</div>}
           </div>
           {!empty && (
-            <div className="viewctl">
-              <div className="dl__title">
-                视角
-                <span className="dl__note">调好之后导出就按这个来</span>
+            <details className="viewctl-fold">
+              {/*
+                @why 整块视角控件默认收起。信息栏里它排在最前、体积又最大
+                      （俯仰/水平/缩放三个滑杆 + 质感折叠 + 重置按钮），
+                      属性表、状态、音效、导出全被它挤到滚动线以下——
+                      而绝大多数时候视角靠拖动/滚轮/双指就够了，滑杆只在
+                      「想精确对某个角度」的时候才需要。
+                      收起时 summary 显示当前机位一行字，导出仍然按这个来。
+              */}
+              <summary className="dl__title">
+                <span>视角</span>
+                <span className="dl__note">
+                  {Math.round(view.rotX)}° / {Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}° · {Math.round(view.zoom * 100)}%
+                  {view.panX || view.panY ? ` · 已平移` : ''}
+                </span>
+              </summary>
+              <div className="viewctl">
+                {/**
+                  * @constraint 平面物品不渲染俯仰与水平。
+                  *      它现在是 2D 图标（见 lib/flatIcon），这两个滑杆拖了
+                  *      画面纹丝不动——留着等于骗人。缩放仍然有效，它决定
+                  *      图标铺多大。
+                  */}
+                {!flat && (
+                  <>
+                    <label className="viewctl__row">
+                      <span>俯仰</span>
+                      <input
+                        type="range"
+                        min={-86}
+                        max={86}
+                        step={1}
+                        value={Math.round(view.rotX)}
+                        onChange={(event) => setView({ ...view, rotX: Number(event.target.value) })}
+                      />
+                      <b>{Math.round(view.rotX)}°</b>
+                    </label>
+                    <label className="viewctl__row">
+                      <span>水平</span>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={1}
+                        value={Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}
+                        onChange={(event) => setView({ ...view, rotY: Number(event.target.value) })}
+                      />
+                      <b>{Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}°</b>
+                    </label>
+                  </>
+                )}
+                <label className="viewctl__row">
+                  <span>缩放</span>
+                  <input
+                    type="range"
+                    min={55}
+                    max={220}
+                    step={5}
+                    value={Math.round(view.zoom * 100)}
+                    onChange={(event) => setView({ ...view, zoom: Number(event.target.value) / 100 })}
+                  />
+                  <b>{Math.round(view.zoom * 100)}%</b>
+                </label>
+                {/**
+                  * @constraint 平面物品不显示质感滑杆。
+                  *      它走 2D 图标路径，光照 / 动态模糊 / 描边三项一个都不
+                  *      生效（见 lib/flatIcon）。留着让人拖了没反应，比没有更糟；
+                  *      换成一句说明，用户才知道这是"原版就这样"，不是坏了。
+                  */}
+                {flat ? (
+                  <p className="viewctl__note">平面物品按物品栏原样显示，不参与光照、模糊与描边</p>
+                ) : (
+                  <details className="viewctl__more">
+                    <summary>
+                      <span>质感</span>
+                      <span className="dl__note">光照 · 动态模糊 · 描边</span>
+                    </summary>
+                    <label className="viewctl__row">
+                      <span>光照</span>
+                      <input
+                        type="range"
+                        min={60}
+                        max={145}
+                        step={5}
+                        value={Math.round(view.light * 100)}
+                        onChange={(event) => setView({ ...view, light: Number(event.target.value) / 100 })}
+                      />
+                      <b>{Math.round(view.light * 100)}%</b>
+                    </label>
+                    <label className="viewctl__row">
+                      <span>动态模糊</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={Math.round(view.blur * 100)}
+                        onChange={(event) => setView({ ...view, blur: Number(event.target.value) / 100 })}
+                      />
+                      <b>{Math.round(view.blur * 100)}%</b>
+                    </label>
+                    <label className="viewctl__row">
+                      <span>描边</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={Math.round(view.outline * 100)}
+                        onChange={(event) => setView({ ...view, outline: Number(event.target.value) / 100 })}
+                      />
+                      <b>{Math.round(view.outline * 100)}%</b>
+                    </label>
+                  </details>
+                )}
+                <button
+                  type="button"
+                  className="chip chip--ghost"
+                  onClick={() => setView({ rotX: baseRot[0], rotY: baseRot[1], zoom: 1, panX: 0, panY: 0, light: 1, blur: 0, outline: 0 })}
+                >
+                  重置视角
+                </button>
               </div>
-              {/**
-                * @constraint 平面物品不渲染俯仰与水平。
-                *      它现在是 2D 图标（见 lib/flatIcon），这两个滑杆拖了
-                *      画面纹丝不动——留着等于骗人。缩放仍然有效，它决定
-                *      图标铺多大。
-                */}
-              {!flat && (
-                <>
-                  <label className="viewctl__row">
-                    <span>俯仰</span>
-                    <input
-                      type="range"
-                      min={-86}
-                      max={86}
-                      step={1}
-                      value={Math.round(view.rotX)}
-                      onChange={(event) => setView({ ...view, rotX: Number(event.target.value) })}
-                    />
-                    <b>{Math.round(view.rotX)}°</b>
-                  </label>
-                  <label className="viewctl__row">
-                    <span>水平</span>
-                    <input
-                      type="range"
-                      min={-180}
-                      max={180}
-                      step={1}
-                      value={Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}
-                      onChange={(event) => setView({ ...view, rotY: Number(event.target.value) })}
-                    />
-                    <b>{Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}°</b>
-                  </label>
-                </>
-              )}
-              <label className="viewctl__row">
-                <span>缩放</span>
-                <input
-                  type="range"
-                  min={55}
-                  max={220}
-                  step={5}
-                  value={Math.round(view.zoom * 100)}
-                  onChange={(event) => setView({ ...view, zoom: Number(event.target.value) / 100 })}
-                />
-                <b>{Math.round(view.zoom * 100)}%</b>
-              </label>
-              {/**
-                * @why 质感与机位分开、且默认收起：这一栏里已经有键值表、状态、
-                *      音效、导出四块，六个滑杆平铺会把「俯仰/水平/缩放」这三个
-                *      真正影响构图的控件挤到要滚动才能看见。收起不是删功能，
-                *      展开后一个不少。
-                */}
-              {/**
-                * @constraint 平面物品不显示质感滑杆。
-                *      它走 2D 图标路径，光照 / 动态模糊 / 描边三项一个都不
-                *      生效（见 lib/flatIcon）。留着让人拖了没反应，比没有更糟；
-                *      换成一句说明，用户才知道这是"原版就这样"，不是坏了。
-                */}
-              {flat ? (
-                <p className="viewctl__note">平面物品按物品栏原样显示，不参与光照、模糊与描边</p>
-              ) : (
-                <details className="viewctl__more">
-                  <summary>
-                    <span>质感</span>
-                    <span className="dl__note">光照 · 动态模糊 · 描边</span>
-                  </summary>
-                  <label className="viewctl__row">
-                    <span>光照</span>
-                    <input
-                      type="range"
-                      min={60}
-                      max={145}
-                      step={5}
-                      value={Math.round(view.light * 100)}
-                      onChange={(event) => setView({ ...view, light: Number(event.target.value) / 100 })}
-                    />
-                    <b>{Math.round(view.light * 100)}%</b>
-                  </label>
-                  <label className="viewctl__row">
-                    <span>动态模糊</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={Math.round(view.blur * 100)}
-                      onChange={(event) => setView({ ...view, blur: Number(event.target.value) / 100 })}
-                    />
-                    <b>{Math.round(view.blur * 100)}%</b>
-                  </label>
-                  <label className="viewctl__row">
-                    <span>描边</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={Math.round(view.outline * 100)}
-                      onChange={(event) => setView({ ...view, outline: Number(event.target.value) / 100 })}
-                    />
-                    <b>{Math.round(view.outline * 100)}%</b>
-                  </label>
-                </details>
-              )}
-              <button
-                type="button"
-                className="chip chip--ghost"
-                onClick={() => setView({ rotX: baseRot[0], rotY: baseRot[1], zoom: 1, panX: 0, panY: 0, light: 1, blur: 0, outline: 0 })}
-              >
-                重置视角
-              </button>
-            </div>
+            </details>
           )}
           <div className="modal__body">
             <div className="kv-list">
