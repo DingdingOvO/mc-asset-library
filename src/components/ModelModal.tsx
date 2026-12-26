@@ -27,6 +27,8 @@ interface ModelModalProps {
   /** 可变状态：品种、斑纹、染色…… 来自源码里的变体表 */
   axes?: Axis[]
   dyes?: DyeColor[]
+  /** 是否提供附魔光效开关（物品/方块给，贴图实体不给） */
+  enchantable?: boolean
   choice?: Record<string, string>
   onChoice?: (key: string, value: string) => void
   /** 可下载的源文件，path 相对资源根（如 blockstates/stone.json） */
@@ -53,12 +55,15 @@ export function ModelModal({
   animFile,
   axes = [],
   dyes = [],
+  enchantable = false,
   choice = {},
   onChoice,
   hint,
   onClose,
 }: ModelModalProps) {
   const [speed, setSpeed] = useState(1)
+  /** 附魔光效开关。开着 = 画完模型后叠 enchanted_glint 流动层（原版附魔观感） */
+  const [glint, setGlint] = useState(false)
 
   /**
    * 关闭动画：先播 170ms 的退场，再让父组件卸载。
@@ -260,6 +265,7 @@ export function ModelModal({
               fill
               interactive
               animated
+              glint={glint}
               /*
                 @constraint 平面物品不给拖动旋转：它只有 1 像素厚，转到侧面是一条
                 被拉伸的边缘列，看起来像渲染坏了。游戏里物品也从来不在转台上，
@@ -488,6 +494,28 @@ export function ModelModal({
                     </select>
                   </label>
                 ))}
+              </div>
+            )}
+
+            {enchantable && (
+              <div className="viewctl">
+                <div className="dl__title">
+                  附魔光效
+                  <span className="dl__note">原版 enchanted_glint 叠层 · 紫光流动</span>
+                </div>
+                <div className="dl__opts">
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={glint}
+                    onClick={() => setGlint(!glint)}
+                  >
+                    {glint ? '已附魔' : '普通'}
+                  </button>
+                  {glint && (
+                    <span className="dl__note">导出 PNG / 视频同样带光效</span>
+                  )}
+                </div>
               </div>
             )}
 

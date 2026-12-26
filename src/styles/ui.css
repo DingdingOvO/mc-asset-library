@@ -1268,12 +1268,16 @@
 }
 
 /*
- * 移动端：单列，预览定高，信息栏吃剩余高度并在内部滚。
+ * 移动端：单列，整块弹窗一个滚动容器。
  *
- * @constraint 不能用「两行 grid + 外层 overflow-y: auto」。
- *      外层滚动会把两行当一整块，预览跟着滚走，标题和滑杆永远在屏幕外；
- *      而受限高度下 grid 行还会互相挤压（见 .modal 上方注释）。
- *      正确结构是：外层不滚，只有右侧 body 滚，标题始终固定可见。
+ * @why 改成外层滚动。旧结构「外层不滚、只有信息栏滚」把视角控件、
+ *      属性表、音效、导出分成两套滚动行为：视角区跟标题一起被钉死，
+ *      信息栏滚到底后触屏的动量还会继续带动弹窗本体——嵌套滚动在
+ *      手机上从来都是负体验。单容器滚动 = 预览、标题、视角、属性、
+ *      音效、导出全在同一条滚动轴上，滚哪都在，也只有一个方向能滚。
+ * @constraint 预览不再参与高度分配，给出固定的第一屏高度；
+ *      滚过第一屏后预览自然上移离场，模型画布继续在后台渲染，
+ *      滚回来还在——画布挂载与视口无关。
  */
 @media (max-width: 900px) {
   .modal {
@@ -1281,27 +1285,20 @@
     flex-direction: column;
     height: calc(100dvh - 32px);
     max-height: calc(100dvh - 32px);
-    overflow: hidden;
+    overflow-y: auto;
+    /* 滚到底/顶时把动量关在弹窗里，不带动遮罩后面的页面 */
+    overscroll-behavior: contain;
   }
 
-  /* 贴图详情内容短，让它整体滚即可，不必拆两段滚动 */
+  /* 贴图详情：本来就是这套结构，行为不变 */
   .modal--narrow {
     height: auto;
     max-height: calc(100dvh - 32px);
-    overflow-y: auto;
   }
 
-  /**
-   * @constraint 窄屏下预览只占一条，不能按 40vh 分。
-   *      900px 以下弹窗变成上下两段，预览 40vh + 360px 上限在 800px 高的
-   *      窗口里要吃掉 320px，剩下的 445px 还要放标题、视角滑杆、属性、
-   *      音效、导出——观众看到的"调整选项只有那么点空间"就是这么来的。
-   *      26vh 在同样的窗口里是 208px：模型照样看得清（它是等轴测，不依赖
-   *      高度），信息区多出 110px 呼吸。
-   */
   .modal__view {
     flex: 0 0 auto;
-    height: clamp(170px, 30vh, 280px);
+    height: clamp(170px, 34vh, 300px);
     min-height: 0;
     max-height: none;
   }
@@ -1312,10 +1309,17 @@
   }
 
   .modal__side {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
     border-top: 1px solid var(--border);
     border-left: 0;
+    overflow: visible;
+  }
+
+  /* 外层已经能滚，内层再开滚动就是穿透与卡顿的来源 */
+  .modal__body {
+    overflow-y: visible;
+    padding-bottom: var(--space-6);
   }
 
   .modal__footer {

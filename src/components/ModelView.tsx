@@ -7,6 +7,7 @@ import { blockAnimOf, blockFaces, type TextureAnim } from '@/lib/faceBuild'
 import { subscribeTicks } from '@/lib/animClock'
 import { textureSrc } from '@/lib/mc'
 import { flatSource, paintFlat, prepareFlat } from '@/lib/flatIcon'
+import { paintGlint } from '@/lib/glint'
 import { modelPipeline } from '@/render'
 import {
   DEFAULT_ROTATION,
@@ -125,6 +126,11 @@ interface ModelViewProps {
   dragRotate?: boolean
   /** 播放动作（仅实体有效） */
   animated?: boolean
+  /**
+   * 附魔光效（glint）：画完模型后叠一层流动的紫光。
+   * @why 对应原版物品被附魔后的 enchanted_glint 叠层（additive + 斜向滚动 UV）。
+   */
+  glint?: boolean
   /** 运动强度，0 是站立 */
   speed?: number
   /** 受控视角；不传就用默认等轴测（列表缩略图） */
@@ -239,6 +245,7 @@ export function ModelView({
   interactive = false,
   dragRotate = true,
   animated = false,
+  glint = false,
   speed = 1,
   view = null,
   onViewChange,
@@ -317,6 +324,8 @@ export function ModelView({
   speedLive.current = speed
   const animatedLive = useRef(animated)
   animatedLive.current = animated
+  const glintLive = useRef(glint)
+  glintLive.current = glint
 
   /**
    * 缩放的本地值。
@@ -733,7 +742,7 @@ export function ModelView({
        * @constraint 键里必须带 geometryKey。只有贴图名的键会让所有共用贴图的
        *      方块（木板/台阶/楼梯/栅栏/按钮）互相命中同一张位图。
        */
-      const cacheKey = interactive || blockAnim || animatedLive.current
+      const cacheKey = interactive || blockAnim || animatedLive.current || glintLive.current
         ? null
         : `t|${geometryKey}|${textureKey}|${outW}x${outH}|${Math.round(spin.current.rx)}|${Math.round(spin.current.ry)}|${Math.round((live?.light ?? 1) * 100)}|${Math.round((live?.zoom ?? 1) * 100)}`
       if (cacheKey) {
@@ -758,6 +767,23 @@ export function ModelView({
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, outW, outH)
         if (flatUrl) paintFlat(ctx, flatUrl, outW, outH, live?.zoom ?? 1, live?.panX ?? 0, live?.panY ?? 0)
+        /**
+         * @constraint 平面物品的 glint 必须画在图标本身的盒子里：
+         *      它没有 3D 投影盒（drawScene 都没跑），按 paintFlat 的占位规则
+         *      自己算——图标居中、边长 = 短边 × ICON_FRACTION × zoom。
+         *      附魔的镐/剑全是这类平面图标，这层光效比立体物品用得更勤。
+         */
+        if (glintLive.current && flatUrl) {
+          const side = Math.min(outW, outH) * 0.86 * (live?.zoom ?? 1)
+          const cx = outW / 2 + (live?.panX ?? 0) * Math.min(outW, outH)
+          const cy = outH / 2 + (live?.panY ?? 0) * Math.min(outW, outH)
+          paintGlint(
+            ctx,
+            { x0: cx - side / 2, y0: cy - side / 2, x1: cx + side / 2, y1: cy + side / 2 },
+            version,
+            elapsed,
+          )
+        }
         trailFresh.current = false
         return
       }
@@ -806,7 +832,7 @@ export function ModelView({
           : blockAnim
             ? `${geometryKey}|${textureKey}|${Math.floor(Math.floor(elapsed * 20) / blockAnim.frametime) % blockAnim.steps}`
             : `${geometryKey}|${textureKey}`
-      drawScene(ctx, {
+      const box = drawScene(ctx, {
         faces,
         size: outW,
         height: outH,
@@ -836,6 +862,13 @@ export function ModelView({
         gpuKey,
         shading: subject.kind === 'entity' ? 'entity' : isFlat ? 'flat' : 'block',
       })
+
+      /**
+       * 附魔光效：叠在已画好的模型上（加色混合，透明背景不受影响）。
+       * @constraint 放在 drawScene 之后、缩略图缓存之前：glint 是随时间动的，
+       *      带它的卡片必须绕过缓存（cacheKey 已由 glintLive 判定置空）。
+       */
+      if (glintLive.current) paintGlint(ctx, box, version, elapsed)
 
       // 自适应：连续偏慢就降超采样，一直很快就不再降
       const cost = performance.now() - started
@@ -868,7 +901,7 @@ export function ModelView({
       last = now
 
       const state = spin.current
-      const playing = animatedLive.current || blockAnim !== null
+      const playing = animatedLive.current || blockAnim !== null || glintLive.current
 
       if (playing) {
         clock.current += dt

@@ -204,6 +204,7 @@ function BlockBrowser({ version }: { version: string }) {
           sources={[{ label: '方块状态', path: `blockstates/${activeBlock.id}.json` }]}
           soundKind="block"
           soundId={activeBlock.id}
+          enchantable
           onClose={() => setSelected(null)}
         />
       )}

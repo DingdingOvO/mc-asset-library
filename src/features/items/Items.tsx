@@ -238,6 +238,7 @@ function ItemBrowser({ version, group }: { version: string; group: string }) {
           //      按"物品动作"去查只会得到一条通用的拾取音
           soundKind={selected.b ? 'block' : 'item'}
           soundId={selected.id}
+          enchantable
           onClose={() => setSelected(null)}
         />
       )}
