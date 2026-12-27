@@ -33,6 +33,7 @@ const GROUPS: { label: string; ids: string[] }[] = [
     ],
   },
   { label: '玩家与交易', ids: ['inventory', 'villager', 'beacon'] },
+  { label: '状态 HUD', ids: ['hud_player'] },
 ]
 
 export interface ContainerPaletteProps {

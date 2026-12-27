@@ -22,3 +22,4 @@ __pycache__
 # Pages 本地组装产物
 /dist-site
 /_site
+core

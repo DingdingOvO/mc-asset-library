@@ -43,6 +43,23 @@ export function layerSprites(def: ContainerDef): string[] {
         `container/enchanting_table/level_${n}_disabled`,
       )
     }
+    if (layer.kind === 'hud-rows') {
+      /**
+       * HUD 图标行的预载集：一行最多用到 empty/half/full 三张。
+       * getSprite 对不存在的路径会安静跳过（drawImage 有 image 才画）。
+       */
+      const base = layer.row === 'hearts' ? 'hud/heart' : 'hud'
+      if (layer.row === 'hearts') {
+        out.push('hud/heart/container', 'hud/heart/half', 'hud/heart/full')
+      } else if (layer.row === 'armor') {
+        out.push('hud/armor_empty', 'hud/armor_half', 'hud/armor_full')
+      } else if (layer.row === 'food') {
+        out.push('hud/food_empty', 'hud/food_half', 'hud/food_full')
+      } else if (layer.row === 'air') {
+        out.push('hud/air_empty', 'hud/air')
+      }
+      void base
+    }
   }
   return out
 }
@@ -146,6 +163,44 @@ export function paintLayers(
         const n = layer.row + 1
         const badge = deps.getSprite(`container/enchanting_table/level_${n}${usable ? '' : '_disabled'}`)
         if (badge) ctx.drawImage(badge, layer.x + 1, layer.y + 1, 16, 16)
+        break
+      }
+
+      case 'hud-rows': {
+        const v = num(paramOf(def, deps.params, layer.value))
+        if (layer.row === 'level') {
+          // 经验等级数字：绿色 + 四向黑描边（extractExperienceLevel 的 text 调用）
+          if (v <= 0 || !deps.font) break
+          const str = String(v)
+          const w = textWidth(deps.font, str)
+          const x = layer.x - w / 2
+          for (const [dx, dy, color] of [[1, 0, '#000'], [-1, 0, '#000'], [0, 1, '#000'], [0, -1, '#000']] as const) {
+            drawText(ctx, deps.font, str, x + dx, layer.y + dy, color, false)
+          }
+          drawText(ctx, deps.font, str, x, layer.y, '#80ff20', false)
+          break
+        }
+        if (v <= 0 && layer.row !== 'hearts') break
+        const spriteOf = (state: 'empty' | 'half' | 'full') => {
+          if (layer.row === 'hearts') return `hud/heart/${state === 'empty' ? 'container' : state}`
+          if (layer.row === 'armor') return `hud/armor_${state}`
+          if (layer.row === 'food') return `hud/food_${state}`
+          return state === 'full' ? 'hud/air' : 'hud/air_empty'
+        }
+        for (let i = 0; i < 10; i += 1) {
+          const xo = layer.dir === 'rtl' ? layer.x - i * 8 - 9 : layer.x + i * 8
+          const empty = deps.getSprite(spriteOf('empty'))
+          if (empty) ctx.drawImage(empty, xo, layer.y, 9, 9)
+          // 源码：i*2+1 < v 画满格；i*2+1 === v 画半格
+          if (i * 2 + 1 < v) {
+            const full = deps.getSprite(spriteOf('full'))
+            if (full) ctx.drawImage(full, xo, layer.y, 9, 9)
+          }
+          if (i * 2 + 1 === v) {
+            const half = deps.getSprite(spriteOf('half'))
+            if (half) ctx.drawImage(half, xo, layer.y, 9, 9)
+          }
+        }
         break
       }
 

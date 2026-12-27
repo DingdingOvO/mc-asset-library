@@ -146,6 +146,13 @@ export async function renderLayers(
         const n = layer.row + 1
         return ['container/enchanting_table/enchantment_slot', 'container/enchanting_table/enchantment_slot_disabled', `container/enchanting_table/level_${n}`, `container/enchanting_table/level_${n}_disabled`]
       }
+      if (layer.kind === 'hud-rows') {
+        if (layer.row === 'hearts') return ['hud/heart/container', 'hud/heart/half', 'hud/heart/full']
+        if (layer.row === 'armor') return ['hud/armor_empty', 'hud/armor_half', 'hud/armor_full']
+        if (layer.row === 'food') return ['hud/food_empty', 'hud/food_half', 'hud/food_full']
+        if (layer.row === 'air') return ['hud/air_empty', 'hud/air']
+        return []
+      }
       return []
     })
     if (sprites.length) jobs.push(preloadSprites(version, sprites))
