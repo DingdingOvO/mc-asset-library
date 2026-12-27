@@ -45,6 +45,16 @@ export interface VoxelOptions {
 
 /** 顶点顺序：四边形拆两个三角形，与模型路径保持一致 */
 const QUAD_TRIANGLES = [0, 1, 2, 0, 2, 3] as const
+/**
+ * AO 各向异性时的另一种切分（对角 1-3）。
+ *
+ * @why 钠（Sodium）与原版都会按角亮度翻转三角形对角，见
+ *      `ModelQuadOrientation.orientByBrightness`：br02 = k0+k2 与
+ *      br13 = k1+k3 比较，对角亮度和小的一侧当对角线——否则 AO 插值
+ *      沿错误的对角出现条带（角落亮暗在斜坡上拉出锯齿对角线）。
+ *      没有这一步时，被邻居半遮的面上能看到明显的「之」字亮线。
+ */
+const QUAD_TRIANGLES_FLIP = [1, 2, 3, 1, 3, 0] as const
 
 /** 法线主轴（0=x 1=y 2=z），由面朝向直接给出，避免每次重算叉积 */
 const DIR_AXIS: Record<FaceDir, 0 | 1 | 2> = {
@@ -230,12 +240,26 @@ export function buildVoxelBatches(volume: BlockVolume, geometry: BlockGeometry, 
             aoCorners = faceCornerAo(x, y, z, ref.dir, solidAt)
           }
 
-          for (const corner of QUAD_TRIANGLES) {
+          /**
+           * 逐角 AO 先算满四个，再按钠的 orientByBrightness 选切分方向：
+           * br02（0+2 对角）与 br13（1+3 对角）比较，亮度和大的一侧作对角线。
+           * 无 AO 的面（内部面）保持 NORMAL——没有可比较的亮度，翻不翻一样。
+           */
+          const ks: number[] = []
+          for (let corner = 0; corner < 4; corner += 1) {
+            const px = ref.face[corner * 3] ?? 0
+            const py = ref.face[corner * 3 + 1] ?? 0
+            const pz = ref.face[corner * 3 + 2] ?? 0
+            ks.push(aoCorners && ref.dir ? blendCornerAo(aoCorners, ref.dir, px, py, pz) : 1)
+          }
+          const flip =
+            aoCorners && ref.dir ? ks[0]! + ks[2]! < ks[1]! + ks[3]! : false
+          for (const corner of flip ? QUAD_TRIANGLES_FLIP : QUAD_TRIANGLES) {
             const px = ref.face[corner * 3] ?? 0
             const py = ref.face[corner * 3 + 1] ?? 0
             const pz = ref.face[corner * 3 + 2] ?? 0
             // 两个三角形共用 4 个角，同一个角两处必须用同一个系数，否则接缝处会出现亮线
-            const k = aoCorners && ref.dir ? blendCornerAo(aoCorners, ref.dir, px, py, pz) : 1
+            const k = ks[corner] ?? 1
             writer.block(
               x + px / 16,
               y + py / 16,
