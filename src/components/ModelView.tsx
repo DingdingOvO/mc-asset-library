@@ -7,7 +7,7 @@ import { blockAnimOf, blockFaces, type TextureAnim } from '@/lib/faceBuild'
 import { subscribeTicks } from '@/lib/animClock'
 import { textureSrc } from '@/lib/mc'
 import { flatSource, paintFlat, prepareFlat } from '@/lib/flatIcon'
-import { paintGlint } from '@/lib/glint'
+import { glintMask, paintGlint } from '@/lib/glint'
 import { modelPipeline } from '@/render'
 import {
   DEFAULT_ROTATION,
@@ -777,11 +777,15 @@ export function ModelView({
           const side = Math.min(outW, outH) * 0.86 * (live?.zoom ?? 1)
           const cx = outW / 2 + (live?.panX ?? 0) * Math.min(outW, outH)
           const cy = outH / 2 + (live?.panY ?? 0) * Math.min(outW, outH)
+          // 遮罩 = 离屏重画一遍图标（alpha 即物品形状）
+          const maskCtx = glintMask(outW, outH)
+          if (maskCtx) paintFlat(maskCtx, flatUrl, outW, outH, live?.zoom ?? 1, live?.panX ?? 0, live?.panY ?? 0)
           paintGlint(
             ctx,
             { x0: cx - side / 2, y0: cy - side / 2, x1: cx + side / 2, y1: cy + side / 2 },
             version,
             elapsed,
+            maskCtx?.canvas ?? null,
           )
         }
         trailFresh.current = false
@@ -868,7 +872,7 @@ export function ModelView({
        * @constraint 放在 drawScene 之后、缩略图缓存之前：glint 是随时间动的，
        *      带它的卡片必须绕过缓存（cacheKey 已由 glintLive 判定置空）。
        */
-      if (glintLive.current) paintGlint(ctx, box, version, elapsed)
+      if (glintLive.current) paintGlint(ctx, box, version, elapsed, 'self')
 
       // 自适应：连续偏慢就降超采样，一直很快就不再降
       const cost = performance.now() - started

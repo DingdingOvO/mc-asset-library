@@ -27,7 +27,7 @@ import {
   type WallEffect,
   type WallOptions,
 } from '@/lib/wall'
-import { captureMp4, captureWebp, saveBlob } from '@/lib/capture'
+import { captureGif, captureMp4, captureWebp, saveBlob } from '@/lib/capture'
 import { textureSrc } from '@/lib/mc'
 import { useLibrary } from '@/lib/useLibrary'
 import { BlockPicker } from './BlockPicker'
@@ -76,7 +76,7 @@ function WallBody({ version }: { version: string }) {
    */
   const [effect, setEffect] = useState<WallEffect>('pop')
   const [videoDuration, setVideoDuration] = useState(5)
-  const [videoFormat, setVideoFormat] = useState<'mp4' | 'webp'>('mp4')
+  const [videoFormat, setVideoFormat] = useState<'mp4' | 'webp' | 'gif'>('mp4')
   const [videoBusy, setVideoBusy] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   /** 动画预览：在预览画布上把当前效果循环播一遍 */
@@ -176,27 +176,14 @@ function WallBody({ version }: { version: string }) {
       const draw = (ctx: CanvasRenderingContext2D, t: number) => {
         paintWallFrame(ctx, prepared, t, videoDuration, effect)
       }
+      const common = { width, height, duration: videoDuration, fps: 24, backdrop: 'none' as const, draw, onProgress: setVideoProgress }
       const blob =
         videoFormat === 'mp4'
-          ? await captureMp4({
-              width,
-              height,
-              duration: videoDuration,
-              fps: 24,
-              backdrop: 'none',
-              draw,
-              onProgress: setVideoProgress,
-            })
-          : await captureWebp({
-              width,
-              height,
-              duration: videoDuration,
-              fps: 24,
-              backdrop: 'none',
-              draw,
-              onProgress: setVideoProgress,
-            })
-      const ext = videoFormat === 'mp4' ? 'mp4' : 'webp'
+          ? await captureMp4(common)
+          : videoFormat === 'webp'
+            ? await captureWebp(common)
+            : await captureGif(common)
+      const ext = videoFormat
       saveBlob(blob, `wall-${width}x${height}-${effect}.${ext}`)
       setNote(`已导出 ${videoDuration}s 的${WALL_EFFECTS.find((item) => item.id === effect)?.zh ?? ''}动画（${ext.toUpperCase()}）。`)
     } catch (failure) {
@@ -617,6 +604,15 @@ function WallBody({ version }: { version: string }) {
               onClick={() => setVideoFormat('webp')}
             >
               WebP
+            </button>
+            <button
+              type="button"
+              className="wall-fx__item"
+              aria-pressed={videoFormat === 'gif'}
+              title="GIF，兼容性最好；循环动图没有透明渐变，边缘是硬的"
+              onClick={() => setVideoFormat('gif')}
+            >
+              GIF
             </button>
           </div>
           <div className="studio-actions">
