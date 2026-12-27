@@ -555,6 +555,7 @@ export function ModelModal({
                 zoom={view.zoom}
                 panX={view.panX}
                 panY={view.panY}
+                glint={glint}
                 light={view.light}
                 motionBlur={view.blur}
                 outline={view.outline}

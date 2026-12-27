@@ -64,7 +64,13 @@ const shardCache = new Map<string, Promise<Record<string, BakedFace[]>>>()
  *             v3：面数据改成分片下发，meta 里的 blocks/items 恒为空。
  *             v4：补 alpha / opaque 两张表，透明度判定从运行时搬到打包阶段。
  */
-const DATA_VERSION = 4
+/**
+ * @constraint 烘焙数据格式/内容变了必须 bump：浏览器按这个值缓存分片，
+ *      不 bump 的话旧缓存与新 blockIds 索引对不上——上一轮加了 half/part
+ *      分档变体（blockIds 1195→1362）没 bump，线上老用户全部立体卡片
+ *      加载不出，就是这个。
+ */
+const DATA_VERSION = 5
 
 /**
  * 单个面的字段数。

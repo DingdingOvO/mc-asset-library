@@ -30,6 +30,8 @@ export interface ExportPanelProps {
   /** 画面平移（短边比例），与预览同一份构图 */
   panX?: number
   panY?: number
+  /** 附魔光效：导出每一帧都带流动紫光（视频从头到尾连续） */
+  glint?: boolean
   light: number
   /** 动态模糊 / 描边强度，与预览共用同一组滑杆 */
   motionBlur?: number
@@ -90,6 +92,7 @@ export function ExportPanel({
   zoom,
   panX = 0,
   panY = 0,
+  glint = false,
   light,
   motionBlur = 0,
   outline = 0,
@@ -140,6 +143,7 @@ export function ExportPanel({
       zoom,
       panX,
       panY,
+      glint,
       light,
       motionBlur,
       outline,
@@ -162,7 +166,7 @@ export function ExportPanel({
     }),
     [
       id, version, facesAt, nodesAt, sampleAnim, textures, sources,
-      rotX, rotY, zoom, panX, panY, light, motionBlur, outline, fit, display, flat, pivot,
+      rotX, rotY, zoom, panX, panY, glint, light, motionBlur, outline, fit, display, flat, pivot,
       shadow, animated, spin, animKind, cycle, size, fps, duration, backdrop, withAnim,
     ],
   )

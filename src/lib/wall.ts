@@ -399,7 +399,13 @@ export async function prepareWall(
         level,
         turn,
         flip,
-        wave: (col / cols + row / rows) * 0.5,
+        /**
+         * 入场波次取随机数而不是 (col+row) 对角序：对角序出来的画面
+         * 「从左上角扫到右下角」，一眼就是程序扫出来的轨迹；随机波次
+         * 是「整面墙此起彼伏」，原版就是这种自然感。随机数与选块共用
+         * 同一序列，同一颗种子永远铺出同一面墙（配置文件语义不变）。
+         */
+        wave: rand(),
       })
     }
   }

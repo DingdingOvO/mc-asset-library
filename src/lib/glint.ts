@@ -31,8 +31,12 @@ const SHORT_MS = 30000
 const ROT = 10 * Math.PI / 180
 /** GUI 物品用 GLINT_TEXTURING 的 scale（UV 乘 8 → 纹理按 1/8 密度平铺） */
 const UV_SCALE = 8
-/** Options.glintStrength 默认值 */
-const GLINT_STRENGTH = 0.75
+/**
+ * 叠加强度。Options.glintStrength 默认 0.75；这里取无障碍滑块的满档 1.0——
+ * 预览画布比原版 GUI 大六倍，光带等比放大后观感变弱，按默认值叠出来
+ * 用户反馈「看不出附魔」，升到满档（仍是原版可达值）。
+ */
+const GLINT_STRENGTH = 1.0
 
 let glintCanvas: HTMLCanvasElement | null = null
 

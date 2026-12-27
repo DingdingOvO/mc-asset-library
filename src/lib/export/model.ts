@@ -12,6 +12,7 @@
 import type { Box, DisplayTransform, Face3D, FrameBounds } from '../scene'
 import { drawScene, emptyCameraBox, frameAroundPivot, measureFaces, pixelScale, prepareFaces } from '../scene'
 import { flatSource, paintFlat, prepareFlat } from '../flatIcon'
+import { glintMask, paintGlint } from '../glint'
 import {
   asSeparateGltf,
   boundsOf,
@@ -70,6 +71,12 @@ export interface ModelSubject {
   /** 画面平移（短边比例），与预览共用同一份构图 */
   panX?: number
   panY?: number
+  /**
+   * 附魔光效：导出的每一帧（图片/视频/动图）都带流动紫光。
+   * @why 时间轴参数与预览同源（paintGlint 内部用 t 驱动双周期偏移），
+   *      视频从头到尾光带连续滚过，循环首尾相位对齐。
+   */
+  glint?: boolean
   light: number
   motionBlur: number
   outline: number
@@ -174,9 +181,27 @@ function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, p
    */
   if (subject.flat) {
     const url = flatSource(faces, subject.version)
-    if (url && paintFlat(ctx, url, subject.size, subject.size, subject.zoom, subject.panX ?? 0, subject.panY ?? 0)) return
+    if (url && paintFlat(ctx, url, subject.size, subject.size, subject.zoom, subject.panX ?? 0, subject.panY ?? 0)) {
+      /**
+       * 平面物品的附魔光效：画完图标后叠 glint（遮罩 = 再画一遍图标）。
+       * @constraint 用 drawScene 的返回盒不可行——flat 路径不走 drawScene，
+       *       盒子按 paintFlat 的占位规则自算（与详情页同一套数）。
+       */
+      if (subject.glint) {
+        const maskCtx = glintMask(subject.size, subject.size)
+        if (maskCtx) paintFlat(maskCtx, url, subject.size, subject.size, subject.zoom, subject.panX ?? 0, subject.panY ?? 0)
+        paintGlint(
+          ctx,
+          { x0: 0, y0: 0, x1: subject.size, y1: subject.size },
+          subject.version,
+          t,
+          maskCtx?.canvas ?? null,
+        )
+      }
+      return
+    }
   }
-  drawScene(ctx, {
+  const box = drawScene(ctx, {
     faces,
     size: subject.size,
     rotX: subject.rotX,
@@ -211,6 +236,8 @@ function draw(subject: ModelSubject, ctx: CanvasRenderingContext2D, t: number, p
         }
       : undefined,
   })
+  // 立体模型的附魔光效：t 连续传入，整段视频光带从头滚到尾
+  if (subject.glint) paintGlint(ctx, box, subject.version, t, 'self')
 }
 
 function captureOptions(subject: ModelSubject, plan: Plan | null): CaptureOptions {
