@@ -105,8 +105,8 @@ export default function Home() {
           </div>
           <h1 className="hero__title">Minecraft 素材库</h1>
           <p className="hero__lead">
-            做视频、画封面、搭直播间的时候，总得先看清素材长什么样。
-            这里把方块、物品、生物、界面都搬进了浏览器——能转、能播、能导出，省得为了截一张图去开游戏。
+            做视频、画封面、搭直播间，都要先把素材看清楚。
+            这里把方块、物品、生物、界面都搬进了浏览器——能转、能播、能导出，再也不用开游戏去截一张图。
           </p>
 
           <div className="hero__search">

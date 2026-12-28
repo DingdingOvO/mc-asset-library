@@ -397,12 +397,12 @@ export function ModelModal({
                   *      换成一句说明，用户才知道这是"原版就这样"，不是坏了。
                   */}
                 {flat ? (
-                  <p className="viewctl__note">平面物品按物品栏原样显示，不参与光照、模糊与描边</p>
+                  <p className="viewctl__note">物品就是物品栏里的那张图标，没有光照和模糊可调</p>
                 ) : (
                   <details className="viewctl__more">
                     <summary>
                       <span>质感</span>
-                      <span className="dl__note">光照 · 动态模糊 · 描边</span>
+                      <span className="dl__note">光照 · 模糊 · 描边</span>
                     </summary>
                     <label className="viewctl__row">
                       <span>光照</span>
@@ -501,7 +501,7 @@ export function ModelModal({
               <div className="viewctl">
                 <div className="dl__title">
                   附魔光效
-                  <span className="dl__note">原版 enchanted_glint 叠层 · 紫光流动</span>
+                  <span className="dl__note">游戏里附魔物品的紫色流光</span>
                 </div>
                 <div className="dl__opts">
                   <button
@@ -510,10 +510,10 @@ export function ModelModal({
                     aria-pressed={glint}
                     onClick={() => setGlint(!glint)}
                   >
-                    {glint ? '已附魔' : '普通'}
+                    {glint ? '开' : '关'}
                   </button>
                   {glint && (
-                    <span className="dl__note">导出 PNG / 视频同样带光效</span>
+                    <span className="dl__note">导出的图片和视频也带光效</span>
                   )}
                 </div>
               </div>

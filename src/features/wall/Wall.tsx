@@ -185,7 +185,7 @@ function WallBody({ version }: { version: string }) {
             : await captureGif(common)
       const ext = videoFormat
       saveBlob(blob, `wall-${width}x${height}-${effect}.${ext}`)
-      setNote(`已导出 ${videoDuration}s 的${WALL_EFFECTS.find((item) => item.id === effect)?.zh ?? ''}动画（${ext.toUpperCase()}）。`)
+      setNote(`${ext.toUpperCase()} 已下载：${videoDuration} 秒的${WALL_EFFECTS.find((item) => item.id === effect)?.zh ?? ''}动画。`)
     } catch (failure) {
       setNote(`导出失败：${failure instanceof Error ? failure.message : String(failure)}`)
     } finally {
@@ -258,7 +258,7 @@ function WallBody({ version }: { version: string }) {
     link.download = recipeFileName(options)
     link.click()
     URL.revokeObjectURL(url)
-    setNote('已导出配置，换台机器用「导入配置」读回来就是同一面墙。')
+    setNote('配置已导出，在别的机器上用「导入配置」就能还原这面墙。')
   }
 
   /**

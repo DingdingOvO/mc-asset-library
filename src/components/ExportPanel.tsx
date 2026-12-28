@@ -193,7 +193,7 @@ export function ExportPanel({
     try {
       const blob = await runTarget(subject, target)
       if (!blob) {
-        setError('没有可导出的内容：这台机器上该格式渲染不出画面')
+        setError('这台浏览器渲染不出这个格式，换一个试试')
         return
       }
       setError(null)
@@ -229,7 +229,7 @@ export function ExportPanel({
         <div className="dl__group">
           <div className="dl__title">
             图片
-            <span className="dl__note">当前角度的静帧 PNG</span>
+            <span className="dl__note">照当前画面截一张 PNG</span>
           </div>
           <div className="dl__opts">
             <span className="dl__opt">尺寸</span>
@@ -348,7 +348,7 @@ export function ExportPanel({
           )}
           <p className="dl__hint">
             {video?.hint}
-            {!videoAlpha && backdrop === 'none' ? ' · 请选一个幕布' : ''}
+            {!videoAlpha && backdrop === 'none' ? ' · 先选一个底色' : ''}
             {` · 尺寸与背景沿用「图片」组的设置`}
           </p>
           {!videos.some((item) => item.id === 'mp4') && (
@@ -411,7 +411,7 @@ export function ExportPanel({
         <div className="dl__group">
           <div className="dl__title">
             工程数据
-            <span className="dl__note">拼回工程用的原料</span>
+            <span className="dl__note">贴图和 JSON 源文件</span>
           </div>
           <div className="dl__opts">
             {data.map((item) => (
