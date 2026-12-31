@@ -326,7 +326,12 @@ export function ModelModal({
             <div className="modal__title">{title}</div>
             {subtitle && <div className="modal__subtitle">{subtitle}</div>}
           </div>
-          {!empty && (
+          {/*
+            @constraint 平面物品不渲染视角区。它是张静态 2D 图标，没有
+                  「俯仰/水平」这个概念——滚轮缩放 + 拖动平移 + 双击复位
+                  就是全部可调项。立体模型才需要精确机位（拍视频对角度）。
+          */}
+          {!empty && !flat && (
             <details className="viewctl-fold">
               {/*
                 @why 整块视角控件默认收起。信息栏里它排在最前、体积又最大
@@ -344,40 +349,30 @@ export function ModelModal({
                 </span>
               </summary>
               <div className="viewctl">
-                {/**
-                  * @constraint 平面物品不渲染俯仰与水平。
-                  *      它现在是 2D 图标（见 lib/flatIcon），这两个滑杆拖了
-                  *      画面纹丝不动——留着等于骗人。缩放仍然有效，它决定
-                  *      图标铺多大。
-                  */}
-                {!flat && (
-                  <>
-                    <label className="viewctl__row">
-                      <span>俯仰</span>
-                      <input
-                        type="range"
-                        min={-86}
-                        max={86}
-                        step={1}
-                        value={Math.round(view.rotX)}
-                        onChange={(event) => setView({ ...view, rotX: Number(event.target.value) })}
-                      />
-                      <b>{Math.round(view.rotX)}°</b>
-                    </label>
-                    <label className="viewctl__row">
-                      <span>水平</span>
-                      <input
-                        type="range"
-                        min={-180}
-                        max={180}
-                        step={1}
-                        value={Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}
-                        onChange={(event) => setView({ ...view, rotY: Number(event.target.value) })}
-                      />
-                      <b>{Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}°</b>
-                    </label>
-                  </>
-                )}
+                <label className="viewctl__row">
+                  <span>俯仰</span>
+                  <input
+                    type="range"
+                    min={-86}
+                    max={86}
+                    step={1}
+                    value={Math.round(view.rotX)}
+                    onChange={(event) => setView({ ...view, rotX: Number(event.target.value) })}
+                  />
+                  <b>{Math.round(view.rotX)}°</b>
+                </label>
+                <label className="viewctl__row">
+                  <span>水平</span>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={1}
+                    value={Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}
+                    onChange={(event) => setView({ ...view, rotY: Number(event.target.value) })}
+                  />
+                  <b>{Math.round(((view.rotY + 180) % 360 + 360) % 360 - 180)}°</b>
+                </label>
                 <label className="viewctl__row">
                   <span>缩放</span>
                   <input
@@ -390,58 +385,48 @@ export function ModelModal({
                   />
                   <b>{Math.round(view.zoom * 100)}%</b>
                 </label>
-                {/**
-                  * @constraint 平面物品不显示质感滑杆。
-                  *      它走 2D 图标路径，光照 / 动态模糊 / 描边三项一个都不
-                  *      生效（见 lib/flatIcon）。留着让人拖了没反应，比没有更糟；
-                  *      换成一句说明，用户才知道这是"原版就这样"，不是坏了。
-                  */}
-                {flat ? (
-                  <p className="viewctl__note">物品就是物品栏里的那张图标，没有光照和模糊可调</p>
-                ) : (
-                  <details className="viewctl__more">
-                    <summary>
-                      <span>质感</span>
-                      <span className="dl__note">光照 · 模糊 · 描边</span>
-                    </summary>
-                    <label className="viewctl__row">
-                      <span>光照</span>
-                      <input
-                        type="range"
-                        min={60}
-                        max={145}
-                        step={5}
-                        value={Math.round(view.light * 100)}
-                        onChange={(event) => setView({ ...view, light: Number(event.target.value) / 100 })}
-                      />
-                      <b>{Math.round(view.light * 100)}%</b>
-                    </label>
-                    <label className="viewctl__row">
-                      <span>动态模糊</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={Math.round(view.blur * 100)}
-                        onChange={(event) => setView({ ...view, blur: Number(event.target.value) / 100 })}
-                      />
-                      <b>{Math.round(view.blur * 100)}%</b>
-                    </label>
-                    <label className="viewctl__row">
-                      <span>描边</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={5}
-                        value={Math.round(view.outline * 100)}
-                        onChange={(event) => setView({ ...view, outline: Number(event.target.value) / 100 })}
-                      />
-                      <b>{Math.round(view.outline * 100)}%</b>
-                    </label>
-                  </details>
-                )}
+                <details className="viewctl__more">
+                  <summary>
+                    <span>质感</span>
+                    <span className="dl__note">光照 · 模糊 · 描边</span>
+                  </summary>
+                  <label className="viewctl__row">
+                    <span>光照</span>
+                    <input
+                      type="range"
+                      min={60}
+                      max={145}
+                      step={5}
+                      value={Math.round(view.light * 100)}
+                      onChange={(event) => setView({ ...view, light: Number(event.target.value) / 100 })}
+                    />
+                    <b>{Math.round(view.light * 100)}%</b>
+                  </label>
+                  <label className="viewctl__row">
+                    <span>动态模糊</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(view.blur * 100)}
+                      onChange={(event) => setView({ ...view, blur: Number(event.target.value) / 100 })}
+                    />
+                    <b>{Math.round(view.blur * 100)}%</b>
+                  </label>
+                  <label className="viewctl__row">
+                    <span>描边</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={Math.round(view.outline * 100)}
+                      onChange={(event) => setView({ ...view, outline: Number(event.target.value) / 100 })}
+                    />
+                    <b>{Math.round(view.outline * 100)}%</b>
+                  </label>
+                </details>
                 <button
                   type="button"
                   className="chip chip--ghost"
@@ -494,6 +479,27 @@ export function ModelModal({
                     </select>
                   </label>
                 ))}
+              </div>
+            )}
+
+            {flat && (
+              <div className="viewctl">
+                <div className="dl__title">
+                  尺寸
+                  <span className="dl__note">图标铺多大</span>
+                </div>
+                <label className="viewctl__row">
+                  <span>缩放</span>
+                  <input
+                    type="range"
+                    min={55}
+                    max={220}
+                    step={5}
+                    value={Math.round(view.zoom * 100)}
+                    onChange={(event) => setView({ ...view, zoom: Number(event.target.value) / 100 })}
+                  />
+                  <b>{Math.round(view.zoom * 100)}%</b>
+                </label>
               </div>
             )}
 
