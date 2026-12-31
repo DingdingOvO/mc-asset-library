@@ -139,7 +139,7 @@ function BlockBrowser({ version }: { version: string }) {
         title="方块"
         lead={
           <>
-            <span className="num">{filtered.length}</span> 个方块，连半截的门和床都在 · 点一张能转着看
+            <span className="num">{filtered.length}</span> 个方块 · 点击查看 3D 模型
             {showHidden && <span className="muted"> · 含半截方块</span>}
           </>
         }
@@ -158,7 +158,7 @@ function BlockBrowser({ version }: { version: string }) {
       {!busy && filtered.length === 0 && (
         <EmptyState
           title={`没找到「${query}」这块方块`}
-          hint={showHidden === false ? '换个英文 id 试试？半截方块默认藏着，把上面的开关打开也能看到。' : '用英文 id 的一部分就行，比如 stone、plank。'}
+          hint={showHidden === false ? '输入英文 id 试试，半截方块需要先打开上方的开关。' : '输入英文 id 片段，如 stone、plank。'}
         />
       )}
 

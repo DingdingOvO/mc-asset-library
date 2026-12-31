@@ -79,7 +79,7 @@ function TextureBrowser({ version, group }: { version: string; group: string }) 
         title={activeLabel}
         lead={
           <>
-            <span className="num">{filtered.length}</span> 张纹理，原图直出 · 不缩不压，拿去就用
+            <span className="num">{filtered.length}</span> 张纹理 · 原图直出
           </>
         }
       />

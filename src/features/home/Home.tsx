@@ -105,8 +105,7 @@ export default function Home() {
           </div>
           <h1 className="hero__title">Minecraft 素材库</h1>
           <p className="hero__lead">
-            做视频、画封面、搭直播间，都要先把素材看清楚。
-            这里把方块、物品、生物、界面都搬进了浏览器——能转、能播、能导出，再也不用开游戏去截一张图。
+            方块、物品、生物、界面，全部在浏览器里直接看，支持旋转、播放和导出。
           </p>
 
           <div className="hero__search">
@@ -145,7 +144,7 @@ export default function Home() {
               label="方块"
               count={blockCount}
               unit="个"
-              desc="连半截的门和床都在，火与岩浆按原版帧序动"
+              desc="含动画贴图：水、岩浆、火按原版帧序播放"
               icon={<CubeIcon />}
             />
             <Entry
@@ -153,7 +152,7 @@ export default function Home() {
               label="物品"
               count={itemCount}
               unit="项"
-              desc="创造栏里的全部条目，顺序也照着游戏来"
+              desc="按创造模式物品栏的原顺序排列"
               icon={<CubeIcon />}
             />
             <Entry
@@ -161,7 +160,7 @@ export default function Home() {
               label="生物"
               count={entityCount}
               unit="个"
-              desc="按骨骼和步态公式走，点开能拆开图层看"
+              desc="带动作和骨骼，支持换品种、染色"
               icon={<CubeIcon />}
             />
             <Entry
@@ -169,7 +168,7 @@ export default function Home() {
               label="界面工作台"
               count={guiCount}
               unit="张底图"
-              desc="摆容器、放物品、导出成图，布局取自反编译源码"
+              desc="拖容器、放物品，导出 PNG / PSD"
               icon={<ListIcon />}
             />
             <Entry
@@ -177,7 +176,7 @@ export default function Home() {
               label="立体字"
               count={0}
               unit=""
-              desc="给标题挤出厚度，透明底 PNG 直接压在背景墙上"
+              desc="输入文字，导出带厚度的透明底 PNG"
               icon={<TextIcon />}
             />
             <Entry
@@ -185,7 +184,7 @@ export default function Home() {
               label="背景墙"
               count={0}
               unit=""
-              desc="方块纹理铺一面墙，比例和密度随手调"
+              desc="用方块纹理铺满画面，导出 PNG 或循环视频"
               icon={<WallIcon />}
             />
           </section>

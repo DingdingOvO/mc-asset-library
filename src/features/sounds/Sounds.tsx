@@ -203,7 +203,7 @@ function SoundBrowser({ version, canPlay }: { version: string; canPlay: boolean 
       {!loading && filtered.length === 0 && (
         <EmptyState
           title={`没找到「${query}」这个音效`}
-          hint="中文名、路径、事件 id 都能搜，比如 破坏、block.stone。"
+          hint="支持中文名、路径和事件 id"
         />
       )}
 

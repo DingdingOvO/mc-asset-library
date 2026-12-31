@@ -258,7 +258,7 @@ function WallBody({ version }: { version: string }) {
     link.download = recipeFileName(options)
     link.click()
     URL.revokeObjectURL(url)
-    setNote('配置已导出，在别的机器上用「导入配置」就能还原这面墙。')
+    setNote('配置已保存为文件，用「导入配置」可以还原。')
   }
 
   /**
@@ -308,7 +308,7 @@ function WallBody({ version }: { version: string }) {
       <PageHeader
         back={{ to: '/', label: '首页' }}
         title="背景墙"
-        lead="用方块纹理铺一面墙，调好比例和密度直接导图。做直播间背景、视频封面或者 PPT 底图都行。"
+        lead="用方块纹理铺满画面。适合当直播背景、封面和 PPT 底图。"
         actions={
           <button type="button" className="btn btn--primary" onClick={() => void exportPng()} disabled={busy}>
             {busy ? '导出中…' : '导出 PNG'}
@@ -319,7 +319,7 @@ function WallBody({ version }: { version: string }) {
       <div className="wall">
         <aside className="wall__panel">
           <h2 className="studio-group">
-            画幅 <span className="studio-group__note">按长边算，短边自动跟随</span>
+            画幅 <span className="studio-group__note">按长边计算</span>
           </h2>
           <div className="ratio-grid">
             {RATIOS.map((item) => (
@@ -373,7 +373,7 @@ function WallBody({ version }: { version: string }) {
           </label>
 
           <h2 className="studio-group">
-            风格 <span className="studio-group__note">先挑个预设，再改细节</span>
+            风格 <span className="studio-group__note">选一个预设，再微调</span>
           </h2>
           {/*
             @why 按明暗分组，而不是一列排开：墙的用途决定的是「配亮字还是配深字」，
@@ -541,7 +541,7 @@ function WallBody({ version }: { version: string }) {
             </button>
           </div>
           <p className="studio-hint">
-            同一套参数下「换一片墙」只是换随机种子，尺寸和密度不变，方便对比。
+            「换一片墙」重新随机排列，尺寸和密度不变。
           </p>
 
           <h2 className="studio-group">

@@ -237,7 +237,7 @@ export default function Structures() {
         title="结构"
         lead={
           <>
-            <span className="num">{index.data?.count ?? 0}</span> 个原版结构，一格一格从 .nbt 还原 · 拖动转着看
+            <span className="num">{index.data?.count ?? 0}</span> 个原版结构（.nbt） · 拖动旋转
           </>
         }
       />

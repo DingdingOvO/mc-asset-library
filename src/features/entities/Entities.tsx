@@ -329,7 +329,7 @@ function EntityBrowser({ version }: { version: string }) {
         title="生物"
         lead={
           <>
-            <span className="num">{filtered.length}</span> 个生物，其中 {solid} 个能立体渲染 · 会一直在动，点开能拆图层
+            <span className="num">{filtered.length}</span> 个生物，{solid} 个有 3D 模型 · 支持动作和换皮
           </>
         }
       />
@@ -345,7 +345,7 @@ function EntityBrowser({ version }: { version: string }) {
       {!busy && filtered.length === 0 && (
         <EmptyState
           title={`没找到「${query}」这只生物`}
-          hint="试试 zombie、horse、axolotl 这种 id 片段。"
+          hint="输入英文 id 片段，如 zombie、horse。"
         />
       )}
 

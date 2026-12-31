@@ -309,13 +309,13 @@ export function ModelModal({
                     贴图动画 · {blockAnim!.steps} 步 · {blockAnim!.frametime} tick/帧
                   </span>
                 ) : flat ? (
-                  <span className="modal__kind">物品图标 · 与物品栏同一视角</span>
+                  <span className="modal__kind">物品图标</span>
                 ) : (
                   <span className="modal__kind">静态模型 · 转台预览</span>
                 )}
               </div>
               <span className="modal__hint">
-                {flat ? '拖动平移 · 滚轮缩放 · 双击复位' : '拖动旋转 · 右键平移 · 滚轮缩放 · 双击复位'}
+                {flat ? '滚轮缩放 · 双击复位' : '拖动旋转 · 右键平移 · 滚轮缩放 · 双击复位'}
               </span>
             </div>
           )}

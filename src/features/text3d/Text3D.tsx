@@ -313,7 +313,7 @@ function Text3DBody({ version }: { version: string }) {
       <PageHeader
         back={{ to: '/', label: '首页' }}
         title="立体字"
-        lead="给标题一点厚度。挑个材质、拧个角度，导成透明底 PNG 或 GLB / OBJ / STL 拿去用。"
+        lead="把文字挤出厚度，导出透明底 PNG 或 3D 文件。"
       />
 
       <div className="studio text3d">
@@ -326,7 +326,7 @@ function Text3DBody({ version }: { version: string }) {
             rows={3}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="想写点什么？"
+            placeholder="输入文字…"
           />
 
           <div className="studio-row">
