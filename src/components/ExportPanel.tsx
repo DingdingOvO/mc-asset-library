@@ -172,10 +172,17 @@ export function ExportPanel({
   )
 
   const targets = useMemo(() => targetsFor(subject), [subject])
-  const solids = targets.filter((item) => item.group === '3d')
-  const videos = targets.filter((item) => item.group === 'video')
-  const stills = targets.filter((item) => item.group === 'raster')
-  const data = targets.filter((item) => item.group === 'data')
+  /**
+   * @constraint 平面物品（2D 图标）不提供 3D 文件组：GLB / OBJ 那些是
+   *      把 16×16 贴图挤出 1 单位厚的「纸片」，拉进 DCC 里的观感一塌糊涂，
+   *      用户要的就是图标本身（PNG / 动图 / 视频）。视频组保留——
+   *      附魔光效、淡入淡出这类「动」的素材还是要能出视频。
+   */
+  const usable = flat ? targets.filter((item) => item.group !== '3d') : targets
+  const solids = usable.filter((item) => item.group === '3d')
+  const videos = usable.filter((item) => item.group === 'video')
+  const stills = usable.filter((item) => item.group === 'raster')
+  const data = usable.filter((item) => item.group === 'data')
 
   const solid = solids.find((item) => item.id === solidId) ?? solids[0] ?? null
   const video = videos.find((item) => item.id === videoId) ?? videos[0] ?? null
@@ -283,7 +290,7 @@ export function ExportPanel({
           <div className="dl__title">
             视频
             <span className="dl__note">
-              {animated ? (animKind === 'texture' ? '贴图动画 · 逐帧换图' : '骨骼动作 · 相机固定') : '转台 · 360° 旋转'}
+              {flat ? '静态图标 · 可带附魔光效' : animated ? (animKind === 'texture' ? '贴图动画 · 逐帧换图' : '骨骼动作 · 相机固定') : '转台 · 360° 旋转'}
             </span>
           </div>
           <div className="dl__opts">
