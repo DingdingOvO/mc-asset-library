@@ -70,7 +70,7 @@ function TextureBrowser({ version, group }: { version: string; group: string }) 
   }, [filtered, selected])
 
   const activeLabel =
-    group === 'all' ? '全部纹理' : (groups.find((entry) => entry.id === group)?.label ?? group)
+    group === 'all' ? '全部贴图' : (groups.find((entry) => entry.id === group)?.label ?? group)
 
   return (
     <Page wide>
@@ -79,7 +79,7 @@ function TextureBrowser({ version, group }: { version: string; group: string }) 
         title={activeLabel}
         lead={
           <>
-            <span className="num">{filtered.length}</span> 张纹理 · 原图直出
+            <span className="num">{filtered.length}</span> 张贴图 · 原图直出
           </>
         }
       />
@@ -109,7 +109,7 @@ function TextureBrowser({ version, group }: { version: string; group: string }) 
       {loading && <LoadingState label="正在加载纹理…" />}
       {!loading && filtered.length === 0 && (
         <EmptyState
-          title={`没找到「${query}」这张纹理`}
+          title={`没找到「${query}」这张贴图`}
           hint="纹理按文件名找，试试 stone、wool、gui 这种。"
         />
       )}

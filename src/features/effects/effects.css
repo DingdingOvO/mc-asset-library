@@ -1,0 +1,129 @@
+/* 状态效果缩略图：图标 + 右下角色板 */
+.fx {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fx__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.fx__swatch {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid rgb(0 0 0 / 35%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 35%);
+}
+
+/* 详情：大图标 + 颜色信息 */
+.fxdetail {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.fxdetail__img {
+  width: 144px;
+  height: 144px;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.fxdetail__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fxdetail__title {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.fxdetail__sub {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.fxdetail__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.fxdetail__list > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.fxdetail__list dt {
+  color: var(--text-muted);
+  width: 3.5em;
+}
+
+.fxdetail__list dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+}
+
+.fxdetail__list .fx__swatch {
+  position: static;
+  width: 16px;
+  height: 16px;
+}
+
+.fxdetail__note {
+  color: var(--text-subtle);
+  font-size: 12px;
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .fxdetail {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .fxdetail__list > div {
+    justify-content: center;
+  }
+}
+
+/* 无图标效果（freezing）：占位块，不当破图挂出来 */
+.fx__none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  color: var(--text-subtle);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.fx__none--lg {
+  width: 144px;
+  height: 144px;
+  flex: none;
+  background: var(--surface-muted);
+}

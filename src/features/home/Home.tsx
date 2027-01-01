@@ -84,6 +84,8 @@ export default function Home() {
   const soundPlayable = summary.find((entry) => entry.id === 'sounds')?.audio === 1
   const guiCount = current?.groups.find((group) => group.id === 'gui')?.count ?? 0
   const textureCount = current?.counts.texture ?? 0
+  /** @why 素材片段卡片上的计数取目录组：画 52、地图 42 都是 textures 下的子目录 */
+  const groupCount = (id: string) => current?.groups.find((group) => group.id === id)?.count ?? 0
 
   const stats = [
     { value: blockCount, label: '方块' },
@@ -219,6 +221,69 @@ export default function Home() {
                 <span className="clip__body">
                   <span className="clip__name">贴图文件</span>
                   <span className="clip__meta">{textureCount.toLocaleString('zh-CN')} 张 · 按目录浏览</span>
+                </span>
+              </Link>
+              <Link to="/structures" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <CubeIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">结构</span>
+                  <span className="clip__meta">原版 .nbt · 拖动旋转</span>
+                </span>
+              </Link>
+              <Link to="/paintings" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <ListIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">装饰画</span>
+                  <span className="clip__meta">{groupCount('painting')} 幅 · 标题与作者照语言文件来</span>
+                </span>
+              </Link>
+              <Link to="/trims" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <CubeIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">盔甲纹饰</span>
+                  <span className="clip__meta">纹饰 × 材料 · 实时合成</span>
+                </span>
+              </Link>
+              <Link to="/celestial" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <ListIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">天体</span>
+                  <span className="clip__meta">太阳 · 八相月 · 末地闪屏</span>
+                </span>
+              </Link>
+              <Link to="/mapicons" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <ListIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">地图图标</span>
+                  <span className="clip__meta">{groupCount('map')} 个标记 · 原尺寸</span>
+                </span>
+              </Link>
+              <Link to="/effects" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <CubeIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">状态效果</span>
+                  <span className="clip__meta">{groupCount('mob_effect')} 个图标 · 颜色取自源码</span>
+                </span>
+              </Link>
+              <Link to="/banners" className="clip">
+                <span className="clip__icon" aria-hidden="true">
+                  <CubeIcon />
+                </span>
+                <span className="clip__body">
+                  <span className="clip__name">旗帜图案</span>
+                  <span className="clip__meta">图案 × 染料 · 织布机叠层</span>
                 </span>
               </Link>
             </div>
