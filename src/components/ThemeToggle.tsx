@@ -15,7 +15,7 @@ function readTheme(): Theme {
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(readTheme)
 
-  const toggle = useCallback(() => {
+  const toggle = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
     const next: Theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
 
     const apply = () => {
@@ -31,7 +31,7 @@ export function ThemeToggle() {
     }
 
     /**
-     * 主题切换用 View Transition 做交叉溶解（keyframes 见 motion.css）。
+     * 主题切换用 View Transition 从按钮位置扩散（keyframes 见 motion.css）。
      * @why 包在 startViewTransition 里时 React 的更新必须同步刷进去：
      *      默认的并发渲染会等浏览器截图之后才改 DOM，新主题根本没进截图。
      */
@@ -53,6 +53,16 @@ export function ThemeToggle() {
       apply()
       return
     }
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    // 半径盖住离圆心最远的角，再加 5% 余量：圆到边时如果刚好贴着角，
+    // 最后一圈会「爬」完——余量让动画在到达前就结束，收尾干脆
+    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 1.05
+    document.documentElement.style.setProperty('--vt-x', `${x}px`)
+    document.documentElement.style.setProperty('--vt-y', `${y}px`)
+    document.documentElement.style.setProperty('--vt-r', `${radius}px`)
 
     doc.startViewTransition(() => {
       flushSync(apply)

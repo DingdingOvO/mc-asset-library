@@ -108,13 +108,14 @@
 }
 
 /* ------------------------------------------------------------------ *
- * 主题切换：交叉溶解
+ * 主题切换：从按钮位置圆形扩散
  *
- * @why 之前是从按钮位置扩散的圆形 clip-path。圆边每帧都在动，扫过
- *      几百张画布卡片的大截图时，中低端 GPU 上边沿会一卡一卡地跳；
- *      透明度溶解只动合成层，不碰光栅化，是最低成本的主题过渡。
- * @constraint 旧层不动（保持不透明），新层盖在上面从 0 溶到 1——
+ * @constraint 旧层不动（保持不透明），新层按圆裁剪从 0 扩到全屏——
  *      任意时刻都有完整不透明的一层，不会露出底色。
+ * @why 0.4s 而不是 0.45s：扩散动画越短，截图→绘制之间的空档越不显眼；
+ *      配 cubic-bezier(0.16,1,0.3,1)（快出缓停），圆前半程就走过大半
+ *      屏幕，末段慢下来正好接住最后一角，整体观感是「唰一下」而不是
+ *      「慢慢晕开」。
  * ------------------------------------------------------------------ */
 
 ::view-transition-old(root),
@@ -129,12 +130,15 @@
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: vt-fade-in 0.3s var(--ease-out);
+  animation: vt-reveal 0.4s var(--ease-out);
 }
 
-@keyframes vt-fade-in {
+@keyframes vt-reveal {
   from {
-    opacity: 0;
+    clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0%));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 100%) var(--vt-y, 0%));
   }
 }
 
