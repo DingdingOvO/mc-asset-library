@@ -546,7 +546,9 @@ export function ModelModal({
             <details className="dl-fold">
               <summary className="dl__title">
                 导出
-                <span className="dl__note">3D 文件 · 图片 · 视频</span>
+                {/* @constraint 平面物品没有 3D 组（见 ExportPanel 的 usable 过滤），
+                      summary 写上「3D 文件」是在预告一个不存在的分组 */}
+                <span className="dl__note">{flat ? '图片 · 视频 · 贴图' : '3D 文件 · 图片 · 视频'}</span>
               </summary>
               <ExportPanel
                 id={title}

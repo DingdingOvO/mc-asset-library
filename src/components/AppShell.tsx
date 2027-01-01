@@ -14,6 +14,8 @@ const NAV = [
   { to: '/particles', label: '粒子' },
   { to: '/structures', label: '结构' },
   { to: '/paintings', label: '画' },
+  { to: '/trims', label: '纹饰' },
+  { to: '/celestial', label: '天体' },
   { to: '/ui', label: '界面' },
   { to: '/text3d', label: '立体字' },
   { to: '/wall', label: '背景墙' },

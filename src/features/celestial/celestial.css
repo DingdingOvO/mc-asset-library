@@ -1,0 +1,11 @@
+/* 天体缩略图：深色底（月亮和太阳在浅底上看不清轮廓） */
+.celestial__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.tile__thumb:has(.celestial__img) {
+  background-color: #101018;
+}

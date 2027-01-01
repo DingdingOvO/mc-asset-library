@@ -17,6 +17,9 @@ const Items = lazy(() => import('@/features/items/Items'))
 const Entities = lazy(() => import('@/features/entities/Entities'))
 const Particles = lazy(() => import('@/features/particles/Particles'))
 const Paintings = lazy(() => import('@/features/paintings/Paintings'))
+const Trims = lazy(() => import('@/features/trims/Trims'))
+const Celestial = lazy(() => import('@/features/celestial/Celestial'))
+const MapIcons = lazy(() => import('@/features/mapicons/MapIcons'))
 const Structures = lazy(() => import('@/features/structures/Structures'))
 const Sounds = lazy(() => import('@/features/sounds/Sounds'))
 const Browse = lazy(() => import('@/features/textures/Browse'))
@@ -63,6 +66,9 @@ export default function App() {
           <Route path="structures" element={page(<Structures />)} />
           <Route path="particles" element={page(<Particles />)} />
           <Route path="paintings" element={page(<Paintings />)} />
+          <Route path="trims" element={page(<Trims />)} />
+          <Route path="celestial" element={page(<Celestial />)} />
+          <Route path="mapicons" element={page(<MapIcons />)} />
           <Route path="ui" element={page(<Ui />)} />
           <Route path="text3d" element={page(<Text3D />)} />
           <Route path="wall" element={page(<Wall />)} />

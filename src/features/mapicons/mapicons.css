@@ -1,0 +1,7 @@
+/* 地图图标缩略：按 2 倍放大展示（原图 16×16 太小），深浅自适应底色 */
+.mapicon__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
