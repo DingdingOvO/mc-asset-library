@@ -56,8 +56,8 @@
   width: 256px;
   height: 256px;
   image-rendering: pixelated;
-  background-color: var(--checker-bg, #fff);
-  background-image: conic-gradient(var(--checker, rgb(0 0 0 / 12%)) 25%, transparent 0 50%, var(--checker, rgb(0 0 0 / 12%)) 0 75%, transparent 0);
+  background-color: var(--surface);
+  background-image: var(--checker-img);
   background-size: 16px 16px;
   border-radius: 6px;
   flex: none;

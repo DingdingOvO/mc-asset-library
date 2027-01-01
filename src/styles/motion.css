@@ -112,7 +112,7 @@
  *
  * @constraint 旧层不动（保持不透明），新层按圆裁剪从 0 扩到全屏——
  *      任意时刻都有完整不透明的一层，不会露出底色。
- * @why 0.4s 而不是 0.45s：扩散动画越短，截图→绘制之间的空档越不显眼；
+ * @why 0.32s：扩散动画越短，截图→绘制之间的空档越不显眼；
  *      配 cubic-bezier(0.16,1,0.3,1)（快出缓停），圆前半程就走过大半
  *      屏幕，末段慢下来正好接住最后一角，整体观感是「唰一下」而不是
  *      「慢慢晕开」。
@@ -130,7 +130,7 @@
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: vt-reveal 0.4s var(--ease-out);
+  animation: vt-reveal 0.32s var(--ease-out);
 }
 
 @keyframes vt-reveal {

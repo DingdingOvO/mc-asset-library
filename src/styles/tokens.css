@@ -135,6 +135,16 @@
   /* 只在界面页的游戏文本输入上用，见 global 说明 */
   --font-pixel: 'Unifont UI', ui-monospace, monospace;
 
+  /*
+   * 棋盘格底纹（透明贴图/画布用）。深浅主题共用同一张位图：半透明黑
+   * 在两种底色上都成立，且换主题时这张图不参与重绘——之前它是 4 层
+   * linear-gradient，颜色取自主题变量，切一次主题，页面上几十块缩略
+   * 图全部要重新光栅化，是主题切换卡顿的大头。
+   */
+  --checker-img: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGklEQVR42mNgYGDQI4AJglEDhoUBo2E0agAAnEIXAaBbr2gAAAAASUVORK5CYII=');
+  /* 深底版（白格）：给 .tile__thumb--dark 用，同样是位图 */
+  --checker-img-dark: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR42mP4//8/Lz7MQAiMGjAsDBgNo1EDgBgAD+mFEMbRnxUAAAAASUVORK5CYII=');
+
   color-scheme: light;
 }
 
