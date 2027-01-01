@@ -35,6 +35,9 @@ interface TexDirs {
   bannerPatterns: { p: string; n: string }[]
 }
 
+/** 形状：旗帜是挂墙的旗，盾牌是左手格挡的盾——图案集同一套（织布机通用） */
+type Shape = 'banner' | 'shield'
+
 interface BannerPattern {
   id: string
   name: string
@@ -123,6 +126,7 @@ export default function Banners() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [baseDye, setBaseDye] = useState('white')
+  const [shape, setShape] = useState<Shape>('banner')
   /** 图案层栈：点图案入栈，点层上的染料换色，点 ✕ 删层。原版最多 6 层，照抄。 */
   const [layers, setLayers] = useState<Layer[]>([{ pattern: 'stripe_center', dye: 'black' }])
 
@@ -169,7 +173,7 @@ export default function Banners() {
     <Page wide>
       <PageHeader
         back={{ to: '/', label: '首页' }}
-        title="旗帜图案"
+        title="旗帜与盾牌"
         lead={
           <>
             <span className="num">{data?.patterns.length ?? 0}</span> 种图案 ×{' '}
@@ -186,8 +190,29 @@ export default function Banners() {
 
       {data && (
         <div className="banners">
+          {/* 形状：旗帜/盾牌共用图案集与染料 */}
+          <section className="banners__section">
+            <h2 className="banners__title">
+              形状
+              <span className="banners__note">图案与染料对两种都适用</span>
+            </h2>
+            <div className="banners__chips">
+              {(['banner', 'shield'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className="chip"
+                  aria-pressed={shape === option}
+                  onClick={() => setShape(option)}
+                >
+                  {option === 'banner' ? '旗帜' : '盾牌'}
+                </button>
+              ))}
+            </div>
+          </section>
+
           {/* 合成预览 */}
-          <BannerPreview version={version} baseDye={baseDye} layers={layers} />
+          <BannerPreview version={version} shape={shape} baseDye={baseDye} layers={layers} />
 
           <section className="banners__section">
             <h2 className="banners__title">
@@ -279,10 +304,12 @@ export default function Banners() {
 
 function BannerPreview({
   version,
+  shape,
   baseDye,
   layers,
 }: {
   version: string
+  shape: Shape
   baseDye: string
   layers: Layer[]
 }) {
@@ -302,12 +329,12 @@ function BannerPreview({
       // 底：base 贴图染底色
       const dyesFile = await (await fetch(`${MC_BASE}/${version}/entitylayers.json`)).json()
       const baseRgb = dyesFile.dyes.find((d: Dye) => d.k === baseDye)?.rgb ?? '#f9fffe'
-      const baseTex = await loadImage(textureSrc(version, 'entity/banner/base'))
+      const baseTex = await loadImage(textureSrc(version, shape === 'banner' ? 'entity/banner/base' : 'entity/shield/shield_base'))
       if (baseTex && alive) tintAndDraw(ctx, baseTex, baseRgb, size)
       // 每层图案：灰度 × 该层染料色
       for (const layer of layers) {
         if (!alive) return
-        const tex = await loadImage(textureSrc(version, `entity/banner/${layer.pattern}`))
+        const tex = await loadImage(textureSrc(version, `entity/${shape}/${layer.pattern}`))
         if (!tex) continue
         const rgb = dyesFile.dyes.find((d: Dye) => d.k === layer.dye)?.rgb ?? '#000000'
         tintAndDraw(ctx, tex, rgb, size)
@@ -317,7 +344,7 @@ function BannerPreview({
     return () => {
       alive = false
     }
-  }, [version, baseDye, layers])
+  }, [version, shape, baseDye, layers])
 
   const exportPng = () => {
     const canvas = canvasRef.current
@@ -327,7 +354,7 @@ function BannerPreview({
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `banner_${baseDye}_${layers.map((l) => `${l.pattern}-${l.dye}`).join('_')}.png`
+      link.download = `${shape}_${baseDye}_${layers.map((l) => `${l.pattern}-${l.dye}`).join('_')}.png`
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 4000)
     })

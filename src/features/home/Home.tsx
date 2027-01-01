@@ -282,7 +282,7 @@ export default function Home() {
                   <CubeIcon />
                 </span>
                 <span className="clip__body">
-                  <span className="clip__name">旗帜图案</span>
+                  <span className="clip__name">旗帜与盾牌</span>
                   <span className="clip__meta">图案 × 染料 · 织布机叠层</span>
                 </span>
               </Link>
