@@ -999,6 +999,112 @@ async function readDirSafe(dir) {
 }
 
 /**
+ * 小页面目录包：装饰画/地图图标/天体/旗帜图案四个页面共用的一份
+ * 带中文名的清单（约 9KB）。
+ *
+ * @why 这些页面各自只需要几十条路径和名字，但名字分散在
+ *      lang（573KB）和注册表里。之前页面在浏览器里现拼：要么整页拉
+ *      573KB 的语言文件，要么干脆显示英文 id。打包期一次性解析好，
+ *      页面只拉这一个小文件。
+ */
+/** 染料的注册 id 与中文名：lang 键用 id（block.minecraft.banner.<图案>.black），值里嵌中文名 */
+const TEXDIR_DYES = [
+  ['white', '白色'], ['orange', '橙色'], ['magenta', '品红色'], ['light_blue', '淡蓝色'],
+  ['yellow', '黄色'], ['lime', '黄绿色'], ['pink', '粉红色'], ['gray', '灰色'],
+  ['light_gray', '淡灰色'], ['cyan', '青色'], ['purple', '紫色'], ['blue', '蓝色'],
+  ['brown', '棕色'], ['green', '绿色'], ['red', '红色'], ['black', '黑色'],
+]
+
+async function buildTexdirs(outDir, version) {
+  const zh = await loadLang(outDir, 'zh_cn')
+  const textures = JSON.parse(await readFile(path.join(outDir, 'textures.json'), 'utf8'))
+  let bannerRegistry = []
+  try {
+    bannerRegistry = JSON.parse(
+      await readFile(path.join(outDir, 'registries', 'banner_patterns.json'), 'utf8'),
+    ).entries
+  } catch {
+    bannerRegistry = []
+  }
+
+  const paintings = textures.items
+    .filter((item) => item.p.startsWith('painting/'))
+    .map((item) => {
+      const id = item.p.slice('painting/'.length)
+      return {
+        p: item.p,
+        title: zh[`painting.minecraft.${id}.title`] ?? id,
+        author: zh[`painting.minecraft.${id}.author`] ?? '',
+      }
+    })
+    .sort((a, b) => a.p.localeCompare(b.p))
+
+  /**
+   * 地图装饰没有图例名，取同 id 地图物品的中文名剥「地图」。
+   * （远古城市地图 → 远古城市）
+   */
+  const mapDecorations = textures.items
+    .filter((item) => item.p.startsWith('map/decorations/'))
+    .map((item) => {
+      const id = item.p.slice('map/decorations/'.length)
+      const itemName = zh[`item.minecraft.${id}_map`]
+      return { p: item.p, n: itemName?.endsWith('地图') ? itemName.slice(0, -2) : id }
+    })
+    .sort((a, b) => a.p.localeCompare(b.p))
+
+  const celestial = textures.items
+    .filter((item) => item.p.startsWith('environment/'))
+    .map((item) => item.p)
+    .sort()
+
+  /**
+   * 旗帜图案名：lang 只有「图案 + 染料」的完整说法（黑色方框边 / 中黑竖条），
+   * 染料词位置不固定，按词长降序剥掉（灰 要排在 淡灰色 后面）。
+   */
+  const words = [...TEXDIR_DYES.map(([, zh]) => zh), ...TEXDIR_DYES.map(([, zh]) => zh.replace(/色$/, ''))].sort(
+    (a, b) => b.length - a.length,
+  )
+  const stripDye = (full) => {
+    for (const word of words) {
+      if (word && full.includes(word)) return full.replace(word, '')
+    }
+    return null
+  }
+  const present = new Set(
+    textures.items
+      .filter((item) => item.p.startsWith('entity/banner/'))
+      .map((item) => item.p.slice('entity/banner/'.length)),
+  )
+  const bannerPatterns = bannerRegistry
+    .filter((entry) => entry.id !== 'base' && present.has(entry.id))
+    .map((entry) => {
+      let name = entry.e ?? entry.id
+      for (const [id] of TEXDIR_DYES) {
+        const full = zh[`block.minecraft.banner.${entry.id}.${id}`]
+        if (!full) continue
+        const stripped = stripDye(full)
+        if (stripped) {
+          name = stripped
+          break
+        }
+      }
+      return { p: `entity/banner/${entry.id}`, n: name }
+    })
+    .sort((a, b) => a.p.localeCompare(b.p))
+
+  await writeFile(
+    path.join(outDir, 'texdirs.json'),
+    JSON.stringify({ version, paintings, mapDecorations, celestial, bannerPatterns }),
+  )
+  return {
+    paintings: paintings.length,
+    mapDecorations: mapDecorations.length,
+    celestial: celestial.length,
+    bannerPatterns: bannerPatterns.length,
+  }
+}
+
+/**
  * 汇总游戏里所有能拿到的注册表。
  * @why 站点只给物品入口太窄：附魔、画、旗帜图案、伤害类型、生物群系同样是注册表数据，
  *      它们没有独立页面就永远藏在 jar 里。
@@ -2261,6 +2367,8 @@ async function main() {
   log(`  立体模型: 方块 ${baked.blocks} / 物品 ${baked.items}`)
   const registries = await buildRegistries(outDir, versionId)
   log(`  注册表 ${registries.length} 个: ${registries.map((r) => `${r.id}=${r.count}`).join(' ')}`)
+  const texdirs = await buildTexdirs(outDir, versionId)
+  log(`  小页面目录 ${JSON.stringify(texdirs)}`)
   await writeVersionsManifest()
   log(`完成: ${path.relative(ROOT, outDir)}`)
   log(`  统计 ${JSON.stringify(index.counts)}`)

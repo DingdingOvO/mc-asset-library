@@ -44,18 +44,15 @@ const ENTRIES: CelestialEntry[] = [
   { id: 'end_flash', name: '末地传送闪屏', tex: 'environment/celestial/end_flash', group: 'misc' },
 ]
 
-interface IndexFile {
-  items: { path: string }[]
-}
-
-const indexCache = new Map<string, Promise<IndexFile>>()
-function loadIndex(version: string): Promise<IndexFile> {
+/** @constraint 只拉 texdirs.json（9KB）：这页只要 environment/ 下 14 个路径，不拉 1.9MB 的 index.json */
+const indexCache = new Map<string, Promise<string[]>>()
+function loadEnvironmentPaths(version: string): Promise<string[]> {
   const hit = indexCache.get(version)
   if (hit) return hit
   const task = (async () => {
-    const response = await fetchWithRetry(`${MC_BASE}/${version}/index.json`)
-    if (!response.ok) throw new Error('贴图索引加载失败')
-    return (await response.json()) as IndexFile
+    const response = await fetchWithRetry(`${MC_BASE}/${version}/texdirs.json`)
+    if (!response.ok) throw new Error('目录数据加载失败')
+    return ((await response.json()) as { celestial: string[] }).celestial
   })()
   indexCache.set(version, task)
   return task
@@ -69,16 +66,10 @@ export default function Celestial() {
   useEffect(() => {
     if (!version) return
     let alive = true
-    loadIndex(version)
-      .then((index) => {
+    loadEnvironmentPaths(version)
+      .then((paths) => {
         if (!alive) return
-        const set = new Set<string>()
-        for (const item of index.items) {
-          if (item.path.startsWith('textures/environment/')) {
-            set.add(item.path.replace(/^textures\//, '').replace(/\.png$/, ''))
-          }
-        }
-        setAvailable(set)
+        setAvailable(new Set(paths))
       })
       .catch(() => alive && setAvailable(new Set()))
     return () => {

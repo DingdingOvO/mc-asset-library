@@ -28,19 +28,21 @@ interface PaintingEntry {
   h: number
 }
 
-/** lang 文件是平的键值对（zh_cn.json 顶层即翻译键），不带 entries 包裹 */
-type LangFile = Record<string, string>
+/** texdirs 里已带标题/作者（打包期从 lang 解析），9KB 而不是 573KB 的全量语言文件 */
+interface TexDirs {
+  paintings: { p: string; title: string; author: string }[]
+}
 
-const langCache = new Map<string, Promise<LangFile>>()
-function loadPaintingLang(version: string): Promise<LangFile> {
-  const hit = langCache.get(version)
+const dirsCache = new Map<string, Promise<TexDirs>>()
+function loadTexDirs(version: string): Promise<TexDirs> {
+  const hit = dirsCache.get(version)
   if (hit) return hit
   const task = (async () => {
-    const response = await fetchWithRetry(`${MC_BASE}/${version}/lang/zh_cn.json`)
-    if (!response.ok) throw new Error(`语言文件加载失败：${response.status}`)
-    return (await response.json()) as LangFile
+    const response = await fetchWithRetry(`${MC_BASE}/${version}/texdirs.json`)
+    if (!response.ok) throw new Error('目录数据加载失败')
+    return (await response.json()) as TexDirs
   })()
-  langCache.set(version, task)
+  dirsCache.set(version, task)
   return task
 }
 
@@ -60,24 +62,17 @@ function loadImage(url: string): Promise<HTMLImageElement | null> {
 }
 
 async function loadPaintings(version: string): Promise<PaintingEntry[]> {
-  const [lang, indexResponse] = await Promise.all([
-    loadPaintingLang(version),
-    fetchWithRetry(`${MC_BASE}/${version}/index.json`),
-  ])
-  if (!indexResponse.ok) throw new Error('贴图索引加载失败')
-  const index = (await indexResponse.json()) as { items: { path: string }[] }
-  const base: PaintingEntry[] = []
-  for (const item of index.items) {
-    if (!item.path.startsWith('textures/painting/')) continue
-    const id = item.path.slice('textures/painting/'.length).replace(/\.png$/, '')
-    base.push({
+  const dirs = await loadTexDirs(version)
+  const base: PaintingEntry[] = dirs.paintings.map((entry) => {
+    const id = entry.p.slice('painting/'.length)
+    return {
       id,
-      title: lang[`painting.minecraft.${id}.title`] ?? id,
-      author: lang[`painting.minecraft.${id}.author`] ?? '',
+      title: entry.title || id,
+      author: entry.author,
       w: 0,
       h: 0,
-    })
-  }
+    }
+  })
   // 尺寸解码回填（52 张小图，一次并发全量解掉）
   await Promise.all(
     base.map(async (p) => {

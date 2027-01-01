@@ -22,38 +22,23 @@ interface MapIcon {
   tex: string
 }
 
-interface IndexFile {
-  items: { path: string }[]
-}
-
-interface LangFile {
-  [key: string]: string
-}
-
+/**
+ * @constraint 只拉 texdirs.json（9KB）——这页要的 40 条路径和中文名
+ *      打包期就解析好了；lang 全文件 573KB、index.json 1.9MB，都不该
+ *      为了 40 个名字整页拉。
+ */
 const cache = new Map<string, Promise<MapIcon[]>>()
 function loadMapIcons(version: string): Promise<MapIcon[]> {
   const hit = cache.get(version)
   if (hit) return hit
   const task = (async () => {
-    const [indexResponse, langResponse] = await Promise.all([
-      fetchWithRetry(`${MC_BASE}/${version}/index.json`),
-      fetchWithRetry(`${MC_BASE}/${version}/lang/zh_cn.json`),
-    ])
-    if (!indexResponse.ok) throw new Error('贴图索引加载失败')
-    const index = (await indexResponse.json()) as IndexFile
-    let lang: LangFile = {}
-    if (langResponse.ok) lang = (await langResponse.json()) as LangFile
-    const out: MapIcon[] = []
-    for (const item of index.items) {
-      if (!item.path.startsWith('textures/map/decorations/')) continue
-      const id = item.path.slice('textures/map/decorations/'.length).replace(/\.png$/, '')
-      out.push({
-        id,
-        name: lang[`map.decoration.minecraft.${id}`] ?? id,
-        tex: `map/decorations/${id}`,
-      })
-    }
-    return out.sort((a, b) => a.id.localeCompare(b.id))
+    const response = await fetchWithRetry(`${MC_BASE}/${version}/texdirs.json`)
+    if (!response.ok) throw new Error('目录数据加载失败')
+    const dirs = (await response.json()) as { mapDecorations: { p: string; n: string }[] }
+    return dirs.mapDecorations.map((entry) => {
+      const id = entry.p.slice('map/decorations/'.length)
+      return { id, name: entry.n || id, tex: entry.p }
+    })
   })()
   cache.set(version, task)
   return task

@@ -20,24 +20,6 @@ import './banners.css'
  *      完整值是「黑色方框边」这种带染料前缀的名字，剥掉前缀才是图案名。
  */
 
-interface PatternEntry {
-  id: string
-  n: string
-  e: string | null
-}
-
-interface Section {
-  entries: PatternEntry[]
-}
-
-interface IndexFile {
-  items: { path: string }[]
-}
-
-interface LangFile {
-  [key: string]: string
-}
-
 interface Dye {
   k: string
   zh: string
@@ -47,6 +29,10 @@ interface Dye {
 interface LayerFile {
   version: string
   dyes: Dye[]
+}
+
+interface TexDirs {
+  bannerPatterns: { p: string; n: string }[]
 }
 
 interface BannerPattern {
@@ -59,67 +45,27 @@ interface Layer {
   dye: string
 }
 
+/**
+ * @constraint 图案清单从中文名已解析好的 texdirs.json（9KB）拿——
+ * 原本要在浏览器里拼：注册表 + 573KB 的 lang + 1.9MB 的 index.json，
+ * 三份文件换 42 条带名字的路径，全挪到打包期。
+ */
 const cache = new Map<string, Promise<{ patterns: BannerPattern[]; dyes: Dye[] }>>()
 function loadBanners(version: string): Promise<{ patterns: BannerPattern[]; dyes: Dye[] }> {
   const hit = cache.get(version)
   if (hit) return hit
   const task = (async () => {
-    const [regResponse, langResponse, dyesResponse, indexResponse] = await Promise.all([
-      fetchWithRetry(`${MC_BASE}/${version}/registries/banner_patterns.json`),
-      fetchWithRetry(`${MC_BASE}/${version}/lang/zh_cn.json`),
+    const [dirsResponse, dyesResponse] = await Promise.all([
+      fetchWithRetry(`${MC_BASE}/${version}/texdirs.json`),
       fetchWithRetry(`${MC_BASE}/${version}/entitylayers.json`),
-      fetchWithRetry(`${MC_BASE}/${version}/index.json`),
     ])
-    if (!regResponse.ok || !langResponse.ok || !dyesResponse.ok || !indexResponse.ok) {
-      throw new Error('旗帜数据加载失败')
-    }
-    const registry = ((await regResponse.json()) as Section).entries
-    const lang = (await langResponse.json()) as LangFile
+    if (!dirsResponse.ok || !dyesResponse.ok) throw new Error('旗帜数据加载失败')
+    const dirs = (await dirsResponse.json()) as TexDirs
     const dyes = ((await dyesResponse.json()) as LayerFile).dyes
-    const index = (await indexResponse.json()) as IndexFile
-
-    // 素材里真实存在的图案贴图（future-proof：注册表先行、贴图后到的情况见过）
-    const present = new Set(
-      index.items
-        .filter((item) => item.path.startsWith('textures/entity/banner/'))
-        .map((item) => item.path.slice('textures/entity/banner/'.length).replace(/\.png$/, '')),
-    )
-
-    /**
-     * 中文名：lang 里只有「图案 + 染料」的完整说法（如「中黑竖条」「黑色方框边」）。
-     * 染料词在名字里的位置不固定——有的在前缀、有的嵌在中间——所以是
-     * 「从完整名里剥掉染料词」而不是「切掉前 N 个字」。按染料名长度降序
-     * 匹配，避免「灰」先于「淡灰色」命中。
-     */
-    const dyesByLength = [...dyes]
-      .flatMap((dye) => [dye.zh, dye.zh.replace(/色$/, '')])
-      .sort((a, b) => b.length - a.length)
-    /**
-     * @constraint 两种染料写法都要试：lang 有「黑色方框边」也有「黑十字」——
-     *      带不带「色」不统一，短词（黑/白/灰）匹配前必须排在长词后面。
-     */
-    const stripDye = (full: string): string | null => {
-      for (const word of dyesByLength) {
-        if (word && full.includes(word)) return full.replace(word, '')
-      }
-      return null
-    }
-    const patterns: BannerPattern[] = []
-    for (const entry of registry) {
-      if (entry.id === 'base') continue
-      if (!present.has(entry.id)) continue
-      let name = entry.e ?? entry.id
-      for (const dye of dyes) {
-        const full = lang[`block.minecraft.banner.${entry.id}.${dye.k}`]
-        if (!full) continue
-        const stripped = stripDye(full)
-        if (stripped) {
-          name = stripped
-          break
-        }
-      }
-      patterns.push({ id: entry.id, name })
-    }
+    const patterns = dirs.bannerPatterns.map((entry) => ({
+      id: entry.p.slice('entity/banner/'.length),
+      name: entry.n,
+    }))
     return { patterns, dyes }
   })()
   cache.set(version, task)
