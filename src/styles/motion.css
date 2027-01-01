@@ -108,7 +108,13 @@
 }
 
 /* ------------------------------------------------------------------ *
- * 主题切换：从按钮位置圆形扩散
+ * 主题切换：交叉溶解
+ *
+ * @why 之前是从按钮位置扩散的圆形 clip-path。圆边每帧都在动，扫过
+ *      几百张画布卡片的大截图时，中低端 GPU 上边沿会一卡一卡地跳；
+ *      透明度溶解只动合成层，不碰光栅化，是最低成本的主题过渡。
+ * @constraint 旧层不动（保持不透明），新层盖在上面从 0 溶到 1——
+ *      任意时刻都有完整不透明的一层，不会露出底色。
  * ------------------------------------------------------------------ */
 
 ::view-transition-old(root),
@@ -123,16 +129,28 @@
 
 ::view-transition-new(root) {
   z-index: 2;
-  animation: vt-reveal 0.45s var(--ease-out);
+  animation: vt-fade-in 0.3s var(--ease-out);
 }
 
-@keyframes vt-reveal {
+@keyframes vt-fade-in {
   from {
-    clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0%));
+    opacity: 0;
   }
-  to {
-    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 100%) var(--vt-y, 0%));
-  }
+}
+
+/* 没有 View Transition 的浏览器的降级：切主题时给全站上颜色过渡
+ * （由 ThemeToggle 临时挂 .theme-fade，450ms 后摘掉——常驻会拖慢
+ * hover 换色之外的交互动画） */
+html.theme-fade,
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 0.32s var(--ease-out),
+    color 0.32s var(--ease-out),
+    border-color 0.32s var(--ease-out),
+    fill 0.32s var(--ease-out),
+    stroke 0.32s var(--ease-out) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

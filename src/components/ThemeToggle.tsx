@@ -15,7 +15,7 @@ function readTheme(): Theme {
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(readTheme)
 
-  const toggle = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+  const toggle = useCallback(() => {
     const next: Theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
 
     const apply = () => {
@@ -31,27 +31,28 @@ export function ThemeToggle() {
     }
 
     /**
-     * 主题切换用 View Transition 从按钮位置扩散（keyframes 见 motion.css）。
+     * 主题切换用 View Transition 做交叉溶解（keyframes 见 motion.css）。
      * @why 包在 startViewTransition 里时 React 的更新必须同步刷进去：
      *      默认的并发渲染会等浏览器截图之后才改 DOM，新主题根本没进截图。
-     * @constraint 三种情况直接走老路：浏览器不支持、系统要求减少动效、
-     *      页面正在被打印/截图（transition 类型不是页面切换）。
      */
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!doc.startViewTransition || reduce) {
+    if (!doc.startViewTransition) {
+      /**
+       * 旧版 iOS Safari / 内嵌 webview 没有 View Transition，data-theme 一换
+       * 全站颜色瞬变。挂一个临时的颜色过渡类（规则见 motion.css），让
+       * 这些浏览器里主题也是渐变过去而不是硬切。
+       */
+      const root = document.documentElement
+      root.classList.add('theme-fade')
+      apply()
+      setTimeout(() => root.classList.remove('theme-fade'), 450)
+      return
+    }
+    if (reduce) {
       apply()
       return
     }
-
-    const rect = event.currentTarget.getBoundingClientRect()
-    const x = rect.left + rect.width / 2
-    const y = rect.top + rect.height / 2
-    // 半径要能盖到离圆心最远的那个角
-    const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
-    document.documentElement.style.setProperty('--vt-x', `${x}px`)
-    document.documentElement.style.setProperty('--vt-y', `${y}px`)
-    document.documentElement.style.setProperty('--vt-r', `${radius}px`)
 
     doc.startViewTransition(() => {
       flushSync(apply)

@@ -239,6 +239,7 @@ function ItemBrowser({ version, group }: { version: string; group: string }) {
           soundKind={selected.b ? 'block' : 'item'}
           soundId={selected.id}
           enchantable
+          itemMode
           onClose={() => setSelected(null)}
         />
       )}

@@ -29,6 +29,11 @@ interface ModelModalProps {
   dyes?: DyeColor[]
   /** 是否提供附魔光效开关（物品/方块给，贴图实体不给） */
   enchantable?: boolean
+  /**
+   * 物品页模式：条目即使挂着方块模型（原木/矿石），也只是「物品图标」——
+   * 无视角、无旋转、无 3D 导出，和游戏物品栏里的观感一致。
+   */
+  itemMode?: boolean
   choice?: Record<string, string>
   onChoice?: (key: string, value: string) => void
   /** 可下载的源文件，path 相对资源根（如 blockstates/stone.json） */
@@ -56,6 +61,7 @@ export function ModelModal({
   axes = [],
   dyes = [],
   enchantable = false,
+  itemMode = false,
   choice = {},
   onChoice,
   hint,
@@ -271,7 +277,7 @@ export function ModelModal({
                 被拉伸的边缘列，看起来像渲染坏了。游戏里物品也从来不在转台上，
                 它就是物品栏里那张正对的图标。缩放与复位照常可用。
               */
-              dragRotate={!flat}
+              dragRotate={!flat && !itemMode}
               speed={speed}
               view={view}
               pivot={pivot ?? undefined}
@@ -308,14 +314,14 @@ export function ModelModal({
                   <span className="modal__kind">
                     贴图动画 · {blockAnim!.steps} 步 · {blockAnim!.frametime} tick/帧
                   </span>
-                ) : flat ? (
+                ) : flat || itemMode ? (
                   <span className="modal__kind">物品图标</span>
                 ) : (
                   <span className="modal__kind">静态模型 · 转台预览</span>
                 )}
               </div>
               <span className="modal__hint">
-                {flat ? '滚轮缩放 · 双击复位' : '拖动旋转 · 右键平移 · 滚轮缩放 · 双击复位'}
+                {flat || itemMode ? '滚轮缩放 · 双击复位' : '拖动旋转 · 右键平移 · 滚轮缩放 · 双击复位'}
               </span>
             </div>
           )}
@@ -327,11 +333,12 @@ export function ModelModal({
             {subtitle && <div className="modal__subtitle">{subtitle}</div>}
           </div>
           {/*
-            @constraint 平面物品不渲染视角区。它是张静态 2D 图标，没有
-                  「俯仰/水平」这个概念——滚轮缩放 + 拖动平移 + 双击复位
-                  就是全部可调项。立体模型才需要精确机位（拍视频对角度）。
+            @constraint 物品页不渲染视角区——不管是平面物品还是挂了方块
+                  模型的条目（原木/矿石），它们都只是「物品栏里的那张图标」，
+                  没有「俯仰/水平」这个概念，更不能转。滚轮缩放 + 双击复位
+                  就是全部可调项。立体方块模型（方块页）才需要精确机位。
           */}
-          {!empty && !flat && (
+          {!empty && !flat && !itemMode && (
             <details className="viewctl-fold">
               {/*
                 @why 整块视角控件默认收起。信息栏里它排在最前、体积又最大
@@ -548,7 +555,7 @@ export function ModelModal({
                 导出
                 {/* @constraint 平面物品没有 3D 组（见 ExportPanel 的 usable 过滤），
                       summary 写上「3D 文件」是在预告一个不存在的分组 */}
-                <span className="dl__note">{flat ? '图片 · 视频 · 贴图' : '3D 文件 · 图片 · 视频'}</span>
+                <span className="dl__note">{flat || itemMode ? '图片 · 视频 · 贴图' : '3D 文件 · 图片 · 视频'}</span>
               </summary>
               <ExportPanel
                 id={title}
@@ -570,7 +577,8 @@ export function ModelModal({
                 pivot={pivot ?? undefined}
                 fit={subject?.kind === 'entity' ? 'auto' : 'block'}
                 flat={flat}
-                spin={!flat}
+                itemMode={itemMode}
+                spin={!flat && !itemMode}
                 display={subject?.kind === 'block' && !flat ? (subject.display ?? null) : null}
                 shadow={subject?.kind === 'entity' ? 1 : 0}
                 animated={Boolean(animated) || blockAnimated}
