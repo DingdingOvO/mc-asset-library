@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ModelModal } from '@/components/ModelModal'
 import { ModelView, type Subject } from '@/components/ModelView'
 import { AssetGrid, AssetTile, EmptyState, ErrorState, LoadingState, Page, PageHeader, SearchField, Switch, Toolbar } from '@/ui'
@@ -37,6 +37,11 @@ function BlockBrowser({ version }: { version: string }) {
   const models = useAsync(`blockmodels:${version}`, () => loadBlockModels(version))
   const registries = useAsync(`registry-blocks:${version}`, () => loadRegistrySection(version, 'blocks'))
   const { value: query, setValue: setQuery } = useQueryParam()
+  /**
+   * 深链：?open=<方块 id>。物品页「在方块页查看」跳过来时带上，
+   * 这里直接把它的弹窗打开——省一步「列表里再点一下」。
+   */
+  const { value: openId, setValue: setOpenId } = useQueryParam('open')
   const [selected, setSelected] = useState<string | null>(null)
   // @why 半截方块（门/床/高花）单独渲染必然残缺，默认收起，需要时再放开
   const [showHidden, setShowHidden] = useState(false)
@@ -87,6 +92,16 @@ function BlockBrowser({ version }: { version: string }) {
     meta.blockIds.forEach((id, index) => map.set(id, Math.floor(index / size)))
     return map
   }, [models.data])
+
+  /**
+   * 深链打开：等方块清单到位（否则 id 对不上）再选中，用完立刻清掉参数
+   * ——留着的话，用户在页面里返回或刷新都会重新弹一次。
+   */
+  useEffect(() => {
+    if (!openId || !models.data) return
+    if (all.some((block) => block.id === openId)) setSelected(openId)
+    setOpenId('')
+  }, [openId, models.data, all, setOpenId])
 
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase()

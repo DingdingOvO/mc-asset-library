@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { ModelModal } from '@/components/ModelModal'
+import { ItemModal } from '@/components/ItemModal'
 import { ModelView, type Subject } from '@/components/ModelView'
 import {
   AssetGrid,
@@ -221,7 +221,7 @@ function ItemBrowser({ version, group }: { version: string; group: string }) {
       </AssetGrid>
 
       {selected && (
-        <ModelModal
+        <ItemModal
           subject={activeSubject}
           version={version}
           title={selected.n}
@@ -230,16 +230,14 @@ function ItemBrowser({ version, group }: { version: string; group: string }) {
           rows={[
             { key: '物品 ID', value: selected.id },
             { key: '模型类型', value: MODEL_TYPE_LABELS[selected.t] ?? selected.t },
-            ...(selected.b ? [{ key: '可放置', value: '是，同时是方块' }] : []),
             { key: '贴图', value: `textures/${selected.i}.png` },
           ]}
           sources={[{ label: '物品定义', path: `items/${selected.id}.json` }]}
-          // @why 可放置的物品本质就是方块，它的声音是那种材质的挖掘/踩踏声，
+          // @why 可放置的物品本质是方块，它的声音是那种材质的挖掘/踩踏声，
           //      按"物品动作"去查只会得到一条通用的拾取音
           soundKind={selected.b ? 'block' : 'item'}
           soundId={selected.id}
-          enchantable
-          itemMode
+          blockId={selected.b ? selected.id : null}
           onClose={() => setSelected(null)}
         />
       )}

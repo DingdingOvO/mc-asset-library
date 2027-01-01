@@ -40,7 +40,11 @@ export interface ExportPanelProps {
   display?: DisplayTransform | null
   /** 平面物品（物品栏图标），导出时走同一套正面光照 */
   flat?: boolean
-  itemMode?: boolean
+  /**
+   * 图标导出：挂在方块模型上的物品（原木/矿石）也按图标导——
+   * 没有 3D 文件组，视频是静帧（可带附魔流光）。
+   */
+  iconOnly?: boolean
   /** 是否允许转台，平面物品传 false（见 ModelSubject.spin） */
   spin?: boolean
   /** 转台枢轴（模型单位）；跟预览必须一致，否则导出的构图和看到的不一样 */
@@ -100,7 +104,7 @@ export function ExportPanel({
   fit,
   display,
   flat = false,
-  itemMode = false,
+  iconOnly = false,
   spin = true,
   pivot,
   shadow,
@@ -180,7 +184,7 @@ export function ExportPanel({
    *      用户要的就是图标本身（PNG / 动图 / 视频）。视频组保留——
    *      附魔光效、淡入淡出这类「动」的素材还是要能出视频。
    */
-  const usable = flat || itemMode ? targets.filter((item) => item.group !== '3d') : targets
+  const usable = flat || iconOnly ? targets.filter((item) => item.group !== '3d') : targets
   const solids = usable.filter((item) => item.group === '3d')
   const videos = usable.filter((item) => item.group === 'video')
   const stills = usable.filter((item) => item.group === 'raster')
@@ -292,7 +296,7 @@ export function ExportPanel({
           <div className="dl__title">
             视频
             <span className="dl__note">
-              {flat || itemMode ? '静态图标 · 可带附魔光效' : animated ? (animKind === 'texture' ? '贴图动画 · 逐帧换图' : '骨骼动作 · 相机固定') : '转台 · 360° 旋转'}
+              {flat || iconOnly ? '静态图标 · 可带附魔光效' : animated ? (animKind === 'texture' ? '贴图动画 · 逐帧换图' : '骨骼动作 · 相机固定') : '转台 · 360° 旋转'}
             </span>
           </div>
           <div className="dl__opts">
