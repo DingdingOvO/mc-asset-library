@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AssetGrid, AssetTile, EmptyState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
+import { AssetGrid, AssetTile, Dialog, EmptyState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
 import { useQueryParam } from '@/hooks/useQueryParam'
 import { MC_BASE, textureSrc } from '@/lib/mc'
 import { fetchWithRetry } from '@/lib/net'
@@ -49,6 +49,7 @@ export default function MapIcons() {
   const { value: query, setValue: setQuery } = useQueryParam()
   const [list, setList] = useState<MapIcon[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [open, setOpen] = useState<MapIcon | null>(null)
 
   useEffect(() => {
     if (!version) return
@@ -86,7 +87,7 @@ export default function MapIcons() {
           </>
         }
       />
-      <Toolbar meta={`${filtered.length} 项`}>
+      <Toolbar meta={`${filtered.length} / ${list?.length ?? 0}`}>
         <SearchField primary value={query} onChange={setQuery} placeholder="搜名称或 id，如 远古城市、target…" />
       </Toolbar>
 
@@ -96,7 +97,14 @@ export default function MapIcons() {
 
       <AssetGrid label="地图图标列表" resetKey={query} minWidth={104}>
         {filtered.map((m) => (
-          <AssetTile key={m.id} name={m.name} meta={m.id !== m.name ? m.id : undefined} hint={`${m.name} · ${m.id}`}>
+          <AssetTile
+            key={m.id}
+            name={m.name}
+            meta={m.id !== m.name ? m.id : undefined}
+            hint={`${m.name} · ${m.id}`}
+            pressed={open?.id === m.id}
+            onClick={() => setOpen(m)}
+          >
             <img
               src={textureSrc(version, m.tex)}
               alt={m.name}
@@ -107,6 +115,53 @@ export default function MapIcons() {
           </AssetTile>
         ))}
       </AssetGrid>
+
+      {open && (
+        <Dialog open onClose={() => setOpen(null)} label={open.name} className="modal--narrow">
+          <div className="modal__view">
+            <div className="modal__stage modal__stage--checker">
+              <img
+                className="modal__flat"
+                src={textureSrc(version, open.tex)}
+                alt={open.name}
+                style={{ imageRendering: 'pixelated' }}
+              />
+            </div>
+          </div>
+          <div className="modal__side">
+            <div className="modal__head">
+              <div className="modal__title">{open.name}</div>
+            </div>
+            <div className="modal__body">
+              <div className="kv-list">
+                <div className="kv">
+                  <span className="kv__key">注册 ID</span>
+                  <span className="kv__val">{open.id}</span>
+                </div>
+                <div className="kv">
+                  <span className="kv__key">贴图</span>
+                  <span className="kv__val">{open.tex}.png</span>
+                </div>
+              </div>
+              <div className="viewctl">
+                <div className="dl__title">
+                  下载
+                  <span className="dl__note">贴图按原尺寸</span>
+                </div>
+                <div className="dl__opts">
+                  <a
+                    className="chip chip--ghost"
+                    href={textureSrc(version, open.tex)}
+                    download={`${open.id}.png`}
+                  >
+                    PNG
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </Page>
   )
 }

@@ -166,7 +166,7 @@ function SoundBrowser({ version, canPlay }: { version: string; canPlay: boolean 
       />
 
       <Toolbar
-        meta={`${filtered.length} 条`}
+        meta={`${filtered.length} / ${items.length}`}
         filters={
           <FilterChips
             allLabel="全部"

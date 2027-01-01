@@ -146,7 +146,7 @@ export default function Effects() {
           </>
         }
       />
-      <Toolbar meta={`${filtered.length} 项`}>
+      <Toolbar meta={`${filtered.length} / ${list?.length ?? 0}`}>
         <SearchField primary value={query} onChange={setQuery} placeholder="搜名称或 id，如 中毒、night_vision…" />
       </Toolbar>
 

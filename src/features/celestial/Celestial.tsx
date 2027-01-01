@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AssetGrid, AssetTile, EmptyState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
+import { AssetGrid, AssetTile, Dialog, EmptyState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
 import { useQueryParam } from '@/hooks/useQueryParam'
 import { MC_BASE, textureSrc } from '@/lib/mc'
 import { fetchWithRetry } from '@/lib/net'
@@ -62,6 +62,7 @@ export default function Celestial() {
   const { version, loading, error } = useLibrary()
   const { value: query, setValue: setQuery } = useQueryParam()
   const [available, setAvailable] = useState<Set<string> | null>(null)
+  const [open, setOpen] = useState<CelestialEntry | null>(null)
 
   useEffect(() => {
     if (!version) return
@@ -104,7 +105,7 @@ export default function Celestial() {
           </>
         }
       />
-      <Toolbar meta={`${list.length} 项`}>
+      <Toolbar meta={`${list.length} / ${list.length}`}>
         <SearchField primary value={query} onChange={setQuery} placeholder="搜名称，如 满月、太阳…" />
       </Toolbar>
 
@@ -113,7 +114,14 @@ export default function Celestial() {
 
       <AssetGrid label="天体列表" resetKey={query}>
         {list.map((e) => (
-          <AssetTile key={e.id} name={e.name} meta={e.id} hint={`${e.name} · ${e.id}`}>
+          <AssetTile
+            key={e.id}
+            name={e.name}
+            meta={e.id}
+            hint={`${e.name} · ${e.id}`}
+            pressed={open?.id === e.id}
+            onClick={() => setOpen(e)}
+          >
             <img
               src={textureSrc(version, e.tex)}
               alt={e.name}
@@ -124,6 +132,50 @@ export default function Celestial() {
           </AssetTile>
         ))}
       </AssetGrid>
+
+      {open && (
+        <Dialog open onClose={() => setOpen(null)} label={open.name} className="modal--narrow">
+          <div className="modal__view">
+            <div className="modal__stage modal__stage--checker">
+              <img
+                className="modal__flat"
+                src={textureSrc(version, open.tex)}
+                alt={open.name}
+                style={{ imageRendering: 'pixelated' }}
+              />
+            </div>
+          </div>
+          <div className="modal__side">
+            <div className="modal__head">
+              <div className="modal__title">{open.name}</div>
+              <div className="modal__subtitle">{open.id}</div>
+            </div>
+            <div className="modal__body">
+              <div className="kv-list">
+                <div className="kv">
+                  <span className="kv__key">贴图</span>
+                  <span className="kv__val">{open.tex}.png</span>
+                </div>
+              </div>
+              <div className="viewctl">
+                <div className="dl__title">
+                  下载
+                  <span className="dl__note">贴图按原尺寸</span>
+                </div>
+                <div className="dl__opts">
+                  <a
+                    className="chip chip--ghost"
+                    href={textureSrc(version, open.tex)}
+                    download={`${open.id}.png`}
+                  >
+                    PNG
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </Page>
   )
 }

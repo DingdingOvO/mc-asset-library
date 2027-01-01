@@ -242,7 +242,7 @@ export default function Structures() {
         }
       />
 
-      <Toolbar meta={`${filtered.length} 项`}>
+      <Toolbar meta={`${filtered.length} / ${files.length}`}>
         <SearchField
           primary
           value={query}
