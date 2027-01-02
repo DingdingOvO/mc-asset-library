@@ -14,7 +14,7 @@ export function SunIcon() {
       <path
         d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1"
         stroke="currentColor"
-        strokeWidth="1.4"
+        strokeWidth="1.6"
         strokeLinecap="round"
       />
     </svg>
@@ -37,8 +37,8 @@ export function MoonIcon() {
 export function CubeIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M10 2.6 17 6.5v7L10 17.4 3 13.5v-7l7-3.9Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M3 6.5 10 10.4l7-3.9M10 10.4v7" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M10 2.6 17 6.5v7L10 17.4 3 13.5v-7l7-3.9Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M3 6.5 10 10.4l7-3.9M10 10.4v7" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -101,7 +101,7 @@ export function DownloadIcon() {
       <path
         d="M7 2v6.5m0 0L4.4 5.9M7 8.5l2.6-2.6M2.5 11.5h9"
         stroke="currentColor"
-        strokeWidth="1.4"
+        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -163,7 +163,7 @@ export function ChevronIcon() {
       <path
         d="m4.5 2.5 3.5 3.5-3.5 3.5"
         stroke="currentColor"
-        strokeWidth="1.4"
+        strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -175,7 +175,7 @@ export function ChevronIcon() {
 export function TextIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M4 15.2 8 5h2l4 10.2" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M4 15.2 8 5h2l4 10.2" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
       <path d="M5.7 11.8h6.6" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       <path d="M16.2 7.4v8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" opacity=".55" />
     </svg>

@@ -1,11 +1,11 @@
 /*
  * 全局搜索面板：顶栏小按钮 + 面板本体。
  *
- * 面板是 Dialog 的一个变体（modal--palette）：不用 .modal__side 两栏
+ * 面板是 Dialog 的一个变体（modal--gsearch）：不用 .modal__side 两栏
  * 布局，改成窄长的命令面板——输入框贴顶、结果列表滚动、底部提示。
  */
 
-.modal.modal--palette {
+.modal.modal--gsearch {
   top: 12vh;
   /*
    * @constraint 基类是两栏 1080px 的模型弹窗，这里全部推翻重设：
@@ -22,14 +22,14 @@
   padding: 0;
 }
 
-.palette {
+.gsearch {
   display: flex;
   flex-direction: column;
   min-height: 0;
   max-height: inherit;
 }
 
-.palette__field {
+.gsearch__field {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -37,7 +37,7 @@
   border-bottom: 1px solid var(--border);
 }
 
-.palette__field input {
+.gsearch__field input {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -48,7 +48,7 @@
   outline: none;
 }
 
-.palette__kbd {
+.gsearch__kbd {
   flex: none;
   font-size: 11px;
   color: var(--text-subtle);
@@ -58,24 +58,26 @@
   background: var(--surface-muted);
 }
 
-.palette__body {
+.gsearch__body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);
 }
 
-.palette__empty {
+.gsearch__empty {
   padding: var(--space-6) var(--space-4);
   text-align: center;
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
 
-.palette__hint {
+.gsearch__hint {
   color: var(--text-subtle);
 }
 
-.palette__item {
+.gsearch__item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -90,12 +92,12 @@
   cursor: pointer;
 }
 
-.palette__item.is-cursor,
-.palette__item:hover {
+.gsearch__item.is-cursor,
+.gsearch__item:hover {
   background: var(--surface-hover);
 }
 
-.palette__cat {
+.gsearch__cat {
   flex: none;
   font-size: 11px;
   color: var(--accent);
@@ -105,7 +107,7 @@
   padding: 1px 8px;
 }
 
-.palette__name {
+.gsearch__name {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -114,7 +116,7 @@
   font-size: var(--text-base);
 }
 
-.palette__id {
+.gsearch__id {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -127,7 +129,7 @@
 }
 
 /* 顶栏按钮：比主题切换按钮稍宽（装下放大镜图标即可，窄屏也放得下） */
-.palette__open {
+.gsearch__open {
   flex: none;
 }
 
@@ -138,13 +140,23 @@
  */
 /** @constraint 双类名提权：ui.css 的 .modal（后加载）会盖掉单类名的宽度重设 */
 @media (max-width: 720px) {
-  .modal.modal--palette {
+  /*
+   * @constraint 底部抽屉要全宽：桌面版的 min(620px, vw-32) 优先级更高
+   *      （双类名），这里同样用双类名 + 更晚的位置把它压回去。
+   */
+  .modal.modal--gsearch {
     top: auto;
+    width: 100%;
     max-height: 76dvh;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 
-  .palette__kbd {
+  .gsearch__kbd {
+    display: none;
+  }
+
+  /* 列表行在窄屏上把 id 换行成本太高，直接隐藏，名字保留 */
+  .gsearch__id {
     display: none;
   }
 }

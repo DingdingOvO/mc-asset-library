@@ -179,9 +179,9 @@ export function GlobalSearch({
   if (!version) return null
 
   return (
-    <Dialog open={open} onClose={onClose} label="全局搜索" className="modal--palette">
-      <div className="palette">
-        <div className="palette__field">
+    <Dialog open={open} onClose={onClose} label="全局搜索" className="modal--gsearch">
+      <div className="gsearch">
+        <div className="gsearch__field">
           <input
             ref={inputRef}
             // Dialog 挂载后再聚焦，动画首帧抢焦点会被入场 transform 吃掉
@@ -193,32 +193,32 @@ export function GlobalSearch({
             spellCheck={false}
             autoComplete="off"
           />
-          <kbd className="palette__kbd">Esc 关闭</kbd>
+          <kbd className="gsearch__kbd">Esc 关闭</kbd>
         </div>
 
-        <div className="palette__body" ref={listRef}>
-          {error && <div className="palette__empty">索引加载失败：{error}</div>}
-          {!error && !index && <div className="palette__empty">正在加载索引…</div>}
+        <div className="gsearch__body" ref={listRef}>
+          {error && <div className="gsearch__empty">索引加载失败：{error}</div>}
+          {!error && !index && <div className="gsearch__empty">正在加载索引…</div>}
           {index && needle.length === 0 && (
-            <div className="palette__empty palette__hint">
+            <div className="gsearch__empty gsearch__hint">
               输入关键词，回车跳到对应页面 · ↑↓ 选择 · 类别：{CATEGORIES.map((c) => c.label).join(' / ')}
             </div>
           )}
           {index && needle.length > 0 && hits.length === 0 && (
-            <div className="palette__empty">没找到「{query.trim()}」</div>
+            <div className="gsearch__empty">没找到「{query.trim()}」</div>
           )}
           {hits.map((hit, idx) => (
             <button
               key={`${hit.cat.key}:${hit.id}`}
               type="button"
-              className={`palette__item${idx === cursor ? ' is-cursor' : ''}`}
+              className={`gsearch__item${idx === cursor ? ' is-cursor' : ''}`}
               data-idx={idx}
               onMouseEnter={() => setCursor(idx)}
               onClick={() => go(hit)}
             >
-              <span className={`palette__cat palette__cat--${hit.cat.key}`}>{hit.cat.label}</span>
-              <span className="palette__name">{hit.name}</span>
-              <span className="palette__id">{hit.id}</span>
+              <span className={`gsearch__cat gsearch__cat--${hit.cat.key}`}>{hit.cat.label}</span>
+              <span className="gsearch__name">{hit.name}</span>
+              <span className="gsearch__id">{hit.id}</span>
             </button>
           ))}
         </div>
@@ -257,7 +257,7 @@ export function GlobalSearchButton({ version }: { version: string }) {
     <>
       <button
         type="button"
-        className="btn btn--ghost btn--icon palette__open"
+        className="btn btn--ghost btn--icon gsearch__open"
         onClick={() => setOpen(true)}
         title="全局搜索（Ctrl+K 或 /）"
         aria-label="全局搜索"
@@ -272,9 +272,9 @@ export function GlobalSearchButton({ version }: { version: string }) {
 /** 独立导出：hero 的大触发条用同一个面板 */
 function SearchIcon() {
   return (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-      <circle cx="6.5" cy="6.5" r="4.75" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10.5 10.5 13.5 13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M11 11 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }

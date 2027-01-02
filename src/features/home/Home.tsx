@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CubeIcon, ListIcon, SoundIcon, TextIcon, WallIcon } from '@/components/icons'
+import { Logo } from '@/components/Logo'
 import { GlobalSearch } from '@/components/GlobalSearch'
 import { LoadingState, Page } from '@/ui'
 import { useLibrary } from '@/lib/useLibrary'
@@ -99,6 +100,14 @@ export default function Home() {
     <Page>
       <section className="hero">
         <div className="hero__text">
+          {/*
+            @why 参考同类站点的 hero 气质：大图标压在渐变光晕上，交代
+                  「这是什么东西」比一句话文案更快。图标是自绘的等距方块
+                  （见 Logo.tsx），光晕用径向渐变、双层（内亮外散）。
+          */}
+          <div className="hero__brand" aria-hidden="true">
+            <Logo size={64} />
+          </div>
           <div className="hero__eyebrow">
             {version ? `Java ${version}` : 'Minecraft Java'}
             <span className="hero__dot" aria-hidden="true" />
@@ -331,9 +340,9 @@ function HeroSearchTrigger({ version }: { version: string }) {
 
 function SearchGlyph() {
   return (
-    <svg width="16" height="16" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-      <circle cx="6.5" cy="6.5" r="4.75" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10.5 10.5 13.5 13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M11 11 14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   )
 }

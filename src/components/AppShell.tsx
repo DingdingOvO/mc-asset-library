@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ThemeToggle } from './ThemeToggle'
+import { Logo } from './Logo'
 import { GlobalSearchButton } from './GlobalSearch'
 import { useLibrary } from '@/lib/useLibrary'
 import './globalsearch.css'
@@ -131,9 +132,7 @@ export function AppShell() {
     <div className={fullBleed ? 'shell shell--full' : 'shell'}>
       <header className={scrolled ? 'topbar topbar--scrolled' : 'topbar'}>
         <Link to="/" className="topbar__brand">
-          <span className="topbar__mark" aria-hidden="true">
-            M
-          </span>
+          <Logo size={26} className="topbar__mark" />
           MC 素材库
         </Link>
 
