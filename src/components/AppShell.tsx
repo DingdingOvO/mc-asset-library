@@ -132,7 +132,7 @@ export function AppShell() {
     <div className={fullBleed ? 'shell shell--full' : 'shell'}>
       <header className={scrolled ? 'topbar topbar--scrolled' : 'topbar'}>
         <Link to="/" className="topbar__brand">
-          <Logo size={26} className="topbar__mark" />
+          <Logo size={32} className="topbar__mark" />
           MC 素材库
         </Link>
 
