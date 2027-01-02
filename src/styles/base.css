@@ -5,12 +5,59 @@
  *      样式表里，否则改一个按钮会牵动全站布局。
  */
 
+/*
+ * 字体文件放 src/assets/fonts 走 bundler（哈希 + 部署前缀自动处理）。
+ * @constraint 不能用 '/fonts/x.woff2' 这种根绝对路径：站点部署在
+ *      Pages 子路径（/mc-asset-library/）下，绝对路径指到域名根，
+ *      unifont 之前就是这么 404 的——线上像素字体一直没生效，
+ *      静静回落到了系统等宽。
+ */
 @font-face {
   font-family: 'Unifont UI';
-  src: url('/fonts/unifont-ui.woff2?v=2') format('woff2');
+  src: url('../assets/fonts/unifont-ui.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+}
+
+/*
+ * Inter：拉丁字符与数字（id、坐标、十六进制色值都是它的用武之地），
+ * 中文回落 --font-sans 里的系统栈。只带 400/600——站点最重的字重
+ * 是 650（详情标题），600 直接覆盖，再重就该用层级而不是更粗的字。
+ * @constraint unicode-range 分 latin / latin-ext 两个子集：没用到
+ *      西里尔等其余子集就不下载（每个子集是独立的 woff2）。
+ */
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-latin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-latin-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-latin-ext-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-latin-ext-600.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 *,

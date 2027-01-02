@@ -1,0 +1,150 @@
+/*
+ * 全局搜索面板：顶栏小按钮 + 面板本体。
+ *
+ * 面板是 Dialog 的一个变体（modal--palette）：不用 .modal__side 两栏
+ * 布局，改成窄长的命令面板——输入框贴顶、结果列表滚动、底部提示。
+ */
+
+.modal.modal--palette {
+  top: 12vh;
+  /*
+   * @constraint 基类是两栏 1080px 的模型弹窗，这里全部推翻重设：
+   *      窄长命令面板。高度按内容（min-height: 0 让列表区自己滚），
+   *      宽度留 32px 页边——移动端也别贴边。
+   */
+  grid-template-columns: none;
+  grid-template-rows: none;
+  display: block;
+  width: min(620px, calc(100vw - 32px));
+  height: auto;
+  min-height: 0;
+  max-height: min(70vh, calc(100dvh - 24vh - 24px));
+  padding: 0;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+}
+
+.palette__field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.palette__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+  font-family: inherit;
+  outline: none;
+}
+
+.palette__kbd {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+  background: var(--surface-muted);
+}
+
+.palette__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+}
+
+.palette__empty {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.palette__hint {
+  color: var(--text-subtle);
+}
+
+.palette__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.palette__item.is-cursor,
+.palette__item:hover {
+  background: var(--surface-hover);
+}
+
+.palette__cat {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+  background: var(--accent-muted);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+}
+
+.palette__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+}
+
+.palette__id {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+/* 顶栏按钮：比主题切换按钮稍宽（装下放大镜图标即可，窄屏也放得下） */
+.palette__open {
+  flex: none;
+}
+
+/*
+ * 移动端：跟随全站弹窗的底部抽屉形态（ui.css 的 720px 断点把 .modal
+ * 铺满宽、贴到屏幕底），面板本身只需把桌面版的 top 偏移撤掉、
+ * 高度上限收小——输入框贴屏幕底是拇指最好按的位置。
+ */
+/** @constraint 双类名提权：ui.css 的 .modal（后加载）会盖掉单类名的宽度重设 */
+@media (max-width: 720px) {
+  .modal.modal--palette {
+    top: auto;
+    max-height: 76dvh;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .palette__kbd {
+    display: none;
+  }
+}

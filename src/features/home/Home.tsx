@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { CubeIcon, ListIcon, SoundIcon, TextIcon, WallIcon } from '@/components/icons'
-import { LoadingState, Page, SearchField } from '@/ui'
+import { GlobalSearch } from '@/components/GlobalSearch'
+import { LoadingState, Page } from '@/ui'
 import { useLibrary } from '@/lib/useLibrary'
 import { textureSrc } from '@/lib/mc'
 import './home.css'
@@ -67,8 +68,6 @@ function HeroCollage({ version }: { version: string }) {
 
 export default function Home() {
   const { version, current, loading, error } = useLibrary()
-  const [query, setQuery] = useState('')
-  const navigate = useNavigate()
 
   const itemCount = current?.itemCount ?? 0
   const blockCount = current?.blockCount ?? 0
@@ -105,23 +104,19 @@ export default function Home() {
             <span className="hero__dot" aria-hidden="true" />
             素材在浏览器里直接渲染
           </div>
-          <h1 className="hero__title">Minecraft 素材库</h1>
+          <h1 className="hero__title">
+            Minecraft <span className="hero__title-accent">素材库</span>
+          </h1>
           <p className="hero__lead">
             方块、物品、生物、界面，全部在浏览器里直接看，支持旋转、播放和导出。
           </p>
 
-          <div className="hero__search">
-            <SearchField
-              primary
-              value={query}
-              onChange={setQuery}
-              placeholder="搜索方块、物品、生物…"
-              onSubmit={() => {
-                const keyword = query.trim()
-                navigate(keyword ? `/blocks?q=${encodeURIComponent(keyword)}` : '/blocks')
-              }}
-            />
-          </div>
+          {/*
+            @why 全局搜索入口做成一根大触发条而不是输入框：真输入在面板里，
+                  首页这根只负责「点开」。旧版直接跳 /blocks?q=——把全局搜索
+                  假装成方块页搜索，输「苦力怕」落到方块页什么都搜不到。
+          */}
+          {version && <HeroSearchTrigger version={version} />}
 
           <dl className="stats">
             {stats.filter((stat) => stat.value > 0).map((stat) => (
@@ -311,5 +306,34 @@ export default function Home() {
         </>
       )}
     </Page>
+  )
+}
+
+/**
+ * hero 的大触发条：长得像搜索框，点开全局搜索面板。
+ * @why 不直接放 <input>：面板自带输入框，这里再放一个就是两处输入状态
+ *      要同步；一根「假输入框 + 快捷键提示」传达「点我搜索」就够了。
+ */
+function HeroSearchTrigger({ version }: { version: string }) {
+  const [open, setOpen] = useState(false)
+  if (!version) return null
+  return (
+    <>
+      <button type="button" className="hero__trigger" onClick={() => setOpen(true)}>
+        <SearchGlyph />
+        <span className="hero__trigger-label">搜物品、方块、生物、贴图、音效…</span>
+        <kbd className="hero__trigger-kbd">Ctrl K</kbd>
+      </button>
+      {open && <GlobalSearch version={version} open onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function SearchGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+      <circle cx="6.5" cy="6.5" r="4.75" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M10.5 10.5 13.5 13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
   )
 }

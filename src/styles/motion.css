@@ -51,7 +51,7 @@
  */
 .asset-grid.is-entering > .tile {
   animation: tile-in 0.4s var(--ease-out) backwards;
-  animation-delay: calc(min(var(--i, 0), 10) * 18ms + 80ms);
+  animation-delay: calc(min(var(--i, 0), 10) * 24ms + 80ms);
 }
 
 @keyframes tile-in {
@@ -108,60 +108,26 @@
 }
 
 /* ------------------------------------------------------------------ *
- * 主题切换：从按钮位置圆形扩散
+ * 主题切换：色块擦除（ThemeToggle 驱动，不用 View Transition）
  *
- * @constraint 旧层不动（保持不透明），新层按圆裁剪从 0 扩到全屏——
- *      任意时刻都有完整不透明的一层，不会露出底色。
- * @why 0.32s：扩散动画越短，截图→绘制之间的空档越不显眼；
- *      配 cubic-bezier(0.16,1,0.3,1)（快出缓停），圆前半程就走过大半
- *      屏幕，末段慢下来正好接住最后一角，整体观感是「唰一下」而不是
- *      「慢慢晕开」。
+ * 从按钮位置扩一个纯色圆（transform: scale，只动合成层），盖满全屏的
+ * 那一刻底下换肤（全页重绘被纯色盖住），新主题那一帧提交后淡出。
+ * 之前用 View Transition：截屏 → 重绘 → 再截屏 → 双份全屏纹理裁剪，
+ * 画布多的页面上两次截图本身就是卡顿，问题在流程不在参数。
+ *
+ * @constraint z-index 要压过弹窗（--z-overlay: 100），圆盖屏期间
+ *      pointer-events: none——它不是遮罩，不吞点击。
  * ------------------------------------------------------------------ */
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(root) {
-  z-index: 1;
-}
-
-::view-transition-new(root) {
-  z-index: 2;
-  animation: vt-reveal 0.32s var(--ease-out);
-}
-
-@keyframes vt-reveal {
-  from {
-    clip-path: circle(0 at var(--vt-x, 100%) var(--vt-y, 0%));
-  }
-  to {
-    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 100%) var(--vt-y, 0%));
-  }
-}
-
-/* 没有 View Transition 的浏览器的降级：切主题时给全站上颜色过渡
- * （由 ThemeToggle 临时挂 .theme-fade，450ms 后摘掉——常驻会拖慢
- * hover 换色之外的交互动画） */
-html.theme-fade,
-html.theme-fade *,
-html.theme-fade *::before,
-html.theme-fade *::after {
-  transition:
-    background-color 0.32s var(--ease-out),
-    color 0.32s var(--ease-out),
-    border-color 0.32s var(--ease-out),
-    fill 0.32s var(--ease-out),
-    stroke 0.32s var(--ease-out) !important;
+.theme-wipe {
+  position: fixed;
+  z-index: 300;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-new(root) {
-    animation: none;
-  }
-
   .asset-grid.is-entering > .tile,
   .page-head > *,
   .page-head ~ .toolbar {

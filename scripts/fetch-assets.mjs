@@ -999,6 +999,33 @@ async function readDirSafe(dir) {
 }
 
 /**
+ * 全局搜索索引：五个大类（物品/方块/生物/贴图/音效）的 [id, 名字] 对，
+ * 顶栏搜索面板用（约 550KB 未压缩，Pages 上 gzip 后 ~120KB，只在
+ * 面板第一次打开时拉一次）。
+ *
+ * @constraint 名字带中文（items/blocks/entities 来自注册表，贴图来自
+ *      textures.json，音效用官方字幕 s）——面板里能搜中文是底线。
+ */
+async function buildSearchIndex(outDir, version) {
+  const load = async (rel) => JSON.parse(await readFile(path.join(outDir, rel), 'utf8'))
+  const items = (await load('items.json')).items.map((x) => [x.id, x.n])
+  const blocks = (await load('registries/blocks.json')).entries.map((x) => [x.id, x.n])
+  const entities = (await load('registries/entities.json')).entries.map((x) => [x.id, x.n])
+  const textures = (await load('textures.json')).items.map((x) => [x.p, x.n])
+  let sounds = []
+  try {
+    sounds = (await load('sounds.json')).items.map((x) => [x.p, x.s ?? x.p])
+  } catch {
+    sounds = []
+  }
+  await writeFile(
+    path.join(outDir, 'search.json'),
+    JSON.stringify({ version, g: { i: items, b: blocks, e: entities, t: textures, s: sounds } }),
+  )
+  return { items: items.length, blocks: blocks.length, entities: entities.length, textures: textures.length, sounds: sounds.length }
+}
+
+/**
  * 小页面目录包：装饰画/地图图标/天体/旗帜图案四个页面共用的一份
  * 带中文名的清单（约 9KB）。
  *
@@ -2369,6 +2396,8 @@ async function main() {
   log(`  注册表 ${registries.length} 个: ${registries.map((r) => `${r.id}=${r.count}`).join(' ')}`)
   const texdirs = await buildTexdirs(outDir, versionId)
   log(`  小页面目录 ${JSON.stringify(texdirs)}`)
+  const searchIndex = await buildSearchIndex(outDir, versionId)
+  log(`  搜索索引 ${JSON.stringify(searchIndex)}`)
   await writeVersionsManifest()
   log(`完成: ${path.relative(ROOT, outDir)}`)
   log(`  统计 ${JSON.stringify(index.counts)}`)

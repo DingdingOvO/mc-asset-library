@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ThemeToggle } from './ThemeToggle'
+import { GlobalSearchButton } from './GlobalSearch'
+import { useLibrary } from '@/lib/useLibrary'
+import './globalsearch.css'
 
 /**
  * 一级导航。
@@ -28,6 +31,7 @@ const NAV = [
 ] as const
 
 export function AppShell() {
+  const { version } = useLibrary()
   /**
    * @why 给 main 换 key：路由一变就重建这个容器，入场动画才会重放。
    *      只靠 CSS transition 没有可过渡的初末状态——旧页面在同一帧被卸载了。
@@ -100,6 +104,22 @@ export function AppShell() {
   }, [measurePill])
 
   /**
+   * 顶栏底色：页面滚过 8px 才挂 .topbar--scrolled（见 layout.css 的注释）。
+   * @constraint 用 passive 监听 + 布尔短路：滚动每帧都进这个回调，
+   *      状态不变时一行比较就返回，不 setState。
+   */
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 8
+      setScrolled((prev) => (prev === next ? prev : next))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  /**
    * 工作台页面占满视口，不显示页脚。
    * @why 这些页面的外壳高度是 `100dvh - 顶栏`，页脚再占 60px 就会多出一条滚动条，
    *      画布也会被顶矮一截——`/wall` 漏在名单外时就是这样：整页多滚 59px，
@@ -109,7 +129,7 @@ export function AppShell() {
 
   return (
     <div className={fullBleed ? 'shell shell--full' : 'shell'}>
-      <header className="topbar">
+      <header className={scrolled ? 'topbar topbar--scrolled' : 'topbar'}>
         <Link to="/" className="topbar__brand">
           <span className="topbar__mark" aria-hidden="true">
             M
@@ -132,6 +152,7 @@ export function AppShell() {
         </nav>
 
         <span className="topbar__spacer" />
+        {version && <GlobalSearchButton version={version} />}
         <ThemeToggle />
       </header>
 

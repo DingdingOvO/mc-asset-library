@@ -21,7 +21,23 @@
   gap: var(--space-3);
   height: var(--topbar-h);
   padding: 0 var(--content-pad);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/*
+ * 滚动后才出底色与底边（AppShell 挂 .topbar--scrolled）。
+ * @why 页面第一屏要通透——列表内容直接顶到顶栏底下，没有一条灰带
+ *      横在屏幕上；往下滚后内容会从底下滑过，需要底色+模糊把它们
+ *      托住。首屏和滚动后是两种诉求，不是一个静态样式能同时满足的。
+ * @constraint 毛玻璃只在滚动后开：backdrop-filter 常驻会让合成器
+ *      每帧多一块模糊区域，列表页滚动时会吃帧。
+ */
+.topbar--scrolled {
+  border-bottom-color: var(--border);
   background: color-mix(in srgb, var(--bg) 86%, transparent);
   backdrop-filter: saturate(180%) blur(10px);
 }

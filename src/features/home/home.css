@@ -91,10 +91,30 @@
 }
 
 .hero__title {
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: clamp(30px, 4.6vw, 46px);
   font-weight: 680;
   letter-spacing: -0.035em;
-  line-height: 1.15;
+  line-height: 1.12;
+}
+
+/*
+ * 标题后半截的渐变强调：靛蓝主色到略偏紫，走向和主色一致。
+ * @constraint 必须同时给纯色 fallback（background-clip: text 的
+ *      兼容写法）——不支持的老浏览器整行透明就事故了。
+ */
+.hero__title-accent {
+  background: linear-gradient(120deg, var(--accent), #7c5cd6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: var(--accent);
+}
+
+@supports not (background-clip: text) {
+  .hero__title-accent {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
 }
 
 .hero__lead {
@@ -104,15 +124,53 @@
   line-height: 1.7;
 }
 
-.hero__search {
+.hero__trigger {
   display: flex;
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
   max-width: 560px;
   margin-top: var(--space-2);
+  padding: 0 10px 0 14px;
+  height: 46px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-subtle);
+  font: inherit;
+  font-size: var(--text-base);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 
-.hero__search .search {
+.hero__trigger:hover {
+  border-color: var(--accent-border);
+  box-shadow: var(--ring);
+}
+
+.hero__trigger:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.hero__trigger-label {
   flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero__trigger-kbd {
+  flex: none;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
+  background: var(--surface-muted);
 }
 
 /* 统计：一排数字，不做成卡片，避免和下方入口抢注意力 */
