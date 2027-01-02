@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ErrorState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
+import { AssetGrid, AssetTile, Dialog, EmptyState, ErrorState, LoadingState, Page, PageHeader, SearchField, Toolbar } from '@/ui'
 import { hasWebGl, modelPipeline } from '@/render'
 import { apply3, rotationXYZ } from '@/render/camera/projection'
 import { buildVoxelBatches, type VoxelBatch } from '@/render/world/mesher'
@@ -22,9 +22,17 @@ import { loadStructure, loadStructureIndex } from '@/lib/world/structureStore'
 import { loadGeometry, texturesOf } from '@/lib/world/geometry'
 import { useAsync } from '@/lib/useAsync'
 import { useLibrary } from '@/lib/useLibrary'
-import { usePaged } from '@/lib/usePaged'
+import { useVirtualGrid } from '@/lib/useVirtualGrid'
 import type { BlockVolume } from '@/lib/world/terrain'
 import { currentDpr, watchDpr } from '@/lib/dpr'
+import {
+  blockColor,
+  cacheThumb,
+  readThumb,
+  renderProjections,
+  structureBlockIds,
+  type ProjectionResult,
+} from '@/lib/world/views'
 import { runTarget, suggestName, targetsFor } from '@/lib/export/registry'
 import { saveBlob } from '@/lib/export/types'
 import type { StructureSubject } from '@/lib/export/structure'
@@ -186,10 +194,8 @@ export default function Structures() {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   /**
-   * 当前结构写进 URL。
-   * @why 1511 个结构里要找一个具体的（"帮我看看那个远古城市"）靠滚动是不现实的，
-   *      而没有地址就没法把某一个直接发给别人。选中即改 query，刷新、分享、
-   *      后退都能回到同一栋建筑。
+   * 当前结构写进 URL：1511 个里找一个具体的靠滚动不现实，而且没有地址
+   * 就没法分享给某人。选中即改 query，刷新、后退都回到同一栋建筑。
    */
   const selected = params.get('s')
   const setSelected = (path: string) => {
@@ -209,11 +215,12 @@ export default function Structures() {
     if (!needle) return files
     return files.filter((file) => file.path.toLowerCase().includes(needle) || file.name.includes(needle))
   }, [files, query])
-  const page = usePaged(filtered, 240)
 
-  useEffect(() => {
-    if (!selected && files.length > 0) setSelected(files[0]!.path)
-  }, [files, selected])
+  const { ref: gridRef, visible, padTop, padBottom } = useVirtualGrid(filtered, {
+    rowHeight: 170,
+    minColumnWidth: 132,
+    resetKey: query,
+  })
 
   if (loading) {
     return (
@@ -231,17 +238,16 @@ export default function Structures() {
   }
 
   return (
-    <Page wide className="struct-page">
+    <Page wide>
       <PageHeader
         back={{ to: '/', label: '首页' }}
         title="结构"
         lead={
           <>
-            <span className="num">{index.data?.count ?? 0}</span> 个原版结构（.nbt） · 拖动旋转
+            <span className="num">{index.data?.count ?? 0}</span> 个原版结构（.nbt）· 网格为等距投影
           </>
         }
       />
-
       <Toolbar meta={`${filtered.length} / ${files.length}`}>
         <SearchField
           primary
@@ -251,37 +257,245 @@ export default function Structures() {
         />
       </Toolbar>
 
-      <div className="struct">
-        <ul className="struct__list">
-          {page.visible.map((file) => (
-            <li key={file.path}>
-              <button
-                type="button"
-                className={`struct__item${file.path === selected ? ' struct__item--on' : ''}`}
-                onClick={() => setSelected(file.path)}
-                title={file.path}
-              >
-                <span className="struct__name">{file.name || file.path.split('/').pop()}</span>
-                <span className="struct__meta">
-                  {file.group} · {(file.bytes / 1024).toFixed(1)} KB
-                </span>
-              </button>
-            </li>
-          ))}
-          {/*
-            分页哨兵：1511 条按钮一次性全渲染，滚动还没开始主线程就被
-            几千个 DOM 节点占满。每次只挂 240 条，滚到底部再补一批。
-          */}
-          <li className="grid-sentinel" aria-hidden="true">
-            <div ref={page.sentinelRef}>
-              {page.shown < page.total ? `已显示 ${page.shown} / ${page.total}，滚动加载更多…` : null}
-            </div>
-          </li>
-        </ul>
+      {!index.loading && filtered.length === 0 && <EmptyState title={`没找到「${query}」`} />}
 
-        <StructurePreview path={selected} version={version} />
-      </div>
+      {/*
+        @why 网格卡片是**预渲染的等距投影图**，不是实时 3D：1511 张卡片
+              每张跑一遍贴图加载 + 面装配 + 转台是不可能的。投影是纯体素
+              算法（每个方块一个代表色），毫秒级出图；渲过一次存
+              IndexedDB，二次访问零渲染。点开详情再看正 / 侧 / 顶三视图
+              与完整的 3D 预览。
+      */}
+      <AssetGrid gridRef={gridRef} padTop={padTop} padBottom={padBottom} minWidth={132} label="结构列表" resetKey={query}>
+        {visible.map((file) => (
+          <AssetTile
+            key={file.path}
+            name={file.name || file.path.split('/').pop() || file.path}
+            meta={file.group}
+            hint={`${file.path} · ${file.group}`}
+            pressed={selected === file.path}
+            onClick={() => setSelected(file.path)}
+          >
+            <StructureThumb version={version} path={file.path} />
+          </AssetTile>
+        ))}
+      </AssetGrid>
+
+      {selected && <StructureDetail version={version} path={selected} onClose={() => setParams({}, { replace: true })} />}
     </Page>
+  )
+}
+
+/* ------------------------------------------------------------------ *
+ * 渲染队列：一次最多跑两个投影（几十张卡片同时渲会把网络与主线程打爆）
+ * ------------------------------------------------------------------ */
+const queue: (() => Promise<void>)[] = []
+let running = 0
+function enqueue(task: () => Promise<void>) {
+  return new Promise<void>((resolve) => {
+    queue.push(async () => {
+      try {
+        await task()
+      } finally {
+        resolve()
+      }
+    })
+    pump()
+  })
+}
+function pump() {
+  while (running < 2 && queue.length > 0) {
+    const task = queue.shift()!
+    running += 1
+    void task().finally(() => {
+      running -= 1
+      pump()
+    })
+  }
+}
+
+interface StructureThumbProps {
+  version: string
+  path: string
+}
+
+/** 网格卡片：等距投影缩略（IndexedDB 缓存 → 现渲 → 缓存） */
+function StructureThumb({ version, path }: StructureThumbProps) {
+  const [src, setSrc] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void enqueue(async () => {
+      const cached = await readThumb(version, path)
+      if (cached) {
+        if (alive) setSrc(cached)
+        return
+      }
+      const template = await loadStructure(version, path)
+      if (!template) throw new Error('结构文件读取失败')
+      const raster = rasterize(template, (name) => INVISIBLE_BLOCKS.has(name))
+      const ids = structureBlockIds(raster)
+      const { models } = await loadGeometry(version, ids)
+      const colors = new Map()
+      await Promise.all(
+        ids.map(async (id) => {
+          colors.set(id, await blockColor(version, id, models))
+        }),
+      )
+      const result = renderProjections(raster, colors, 132)
+      const dataUrl = result.iso.toDataURL('image/png')
+      await cacheThumb(version, path, result.iso)
+      if (alive) setSrc(dataUrl)
+    }).catch(() => {
+      /* 单张卡片失败不影响整页 */
+    })
+    return () => {
+      alive = false
+    }
+  }, [version, path])
+
+  return src ? (
+    <img src={src} alt="" className="struct__thumb" decoding="async" />
+  ) : (
+    <span className="tile__pending" aria-hidden="true" />
+  )
+}
+
+interface StructureDetailProps {
+  version: string
+  path: string
+  onClose: () => void
+}
+
+/**
+ * 详情弹窗：四视图（等距 / 正 / 侧 / 顶）为主体 + 3D 预览折叠。
+ *
+ * @why 网格投影是"认出这栋建筑"，详情的正/侧/顶三视图是把它画进
+ *      视频/文档时最常用的素材（玩家们叫"蓝图"），等距图是封面。
+ *      每张可单独导出 PNG；3D 拖拽预览收进折叠区，需要时再展开。
+ */
+function StructureDetail({ version, path, onClose }: StructureDetailProps) {
+  const [views, setViews] = useState<ProjectionResult | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const name = path.split('/').pop() ?? path
+
+  useEffect(() => {
+    let alive = true
+    setViews(null)
+    setLoadError(null)
+    void (async () => {
+      try {
+        const template = await loadStructure(version, path)
+        if (!template) throw new Error('结构文件读取失败')
+        const raster = rasterize(template, (n) => INVISIBLE_BLOCKS.has(n))
+        const ids = structureBlockIds(raster)
+        const { models } = await loadGeometry(version, ids)
+        const colors = new Map()
+        await Promise.all(ids.map(async (id) => colors.set(id, await blockColor(version, id, models))))
+        const result = renderProjections(raster, colors, 420)
+        if (alive) setViews(result)
+      } catch (cause) {
+        if (alive) setLoadError(cause instanceof Error ? cause.message : String(cause))
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [version, path])
+
+  const save = (canvas: HTMLCanvasElement, kind: string) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return
+      saveBlob(blob, `${name}.${kind}.png`)
+    })
+  }
+
+  const span = views
+    ? `${views.bounds.max[0] - views.bounds.min[0]} × ${views.bounds.max[1] - views.bounds.min[1]} × ${views.bounds.max[2] - views.bounds.min[2]}`
+    : null
+
+  return (
+    <Dialog open onClose={onClose} label={name} className="modal--struct">
+      <div className="modal__view">
+        <div className="structview">
+          {loadError && <div className="structview__empty">加载失败：{loadError}</div>}
+          {!views && !loadError && <div className="structview__empty">正在渲染投影…</div>}
+          {views && (
+            <>
+              <figure className="structview__hero">
+                <img src={views.iso.toDataURL('image/png')} alt={`${name} 等距投影`} className="structview__iso" />
+                <figcaption>等距投影</figcaption>
+              </figure>
+              <div className="structview__trio">
+                {(
+                  [
+                    ['front', '正面'],
+                    ['side', '侧面'],
+                    ['top', '顶面'],
+                  ] as const
+                ).map(([kind, label]) => (
+                  <figure key={kind} className="structview__cell">
+                    <img src={views[kind].toDataURL('image/png')} alt={`${name} ${label}投影`} className="structview__plan" />
+                    <figcaption>{label}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="modal__side">
+        <div className="modal__head">
+          <div className="modal__title">{name}</div>
+          <div className="modal__subtitle">{path}</div>
+        </div>
+        <div className="modal__body">
+          <div className="kv-list">
+            {span && (
+              <div className="kv">
+                <span className="kv__key">尺寸</span>
+                <span className="kv__val">{span}（格）</span>
+              </div>
+            )}
+          </div>
+
+          {views && (
+            <div className="viewctl">
+              <div className="dl__title">
+                下载投影图
+                <span className="dl__note">PNG · 透明底</span>
+              </div>
+              <div className="dl__opts">
+                <button type="button" className="chip chip--ghost" onClick={() => save(views.iso, 'iso')}>
+                  等距
+                </button>
+                <button type="button" className="chip chip--ghost" onClick={() => save(views.front, 'front')}>
+                  正面
+                </button>
+                <button type="button" className="chip chip--ghost" onClick={() => save(views.side, 'side')}>
+                  侧面
+                </button>
+                <button type="button" className="chip chip--ghost" onClick={() => save(views.top, 'top')}>
+                  顶面
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/*
+            3D 预览：完整管线（贴图 + 面装配 + 转台 + 3D 文件导出）很重，
+            收进折叠区。要拖转、要导出 GLB 的人点开就有。
+          */}
+          <details className="viewctl">
+            <summary className="dl__title">
+              3D 预览
+              <span className="dl__note">拖动旋转 · 转台 · 导出 3D 文件</span>
+            </summary>
+            <StructurePreview path={path} version={version} />
+          </details>
+        </div>
+      </div>
+    </Dialog>
   )
 }
 

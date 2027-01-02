@@ -91,18 +91,26 @@
  * @constraint blur 放在 ::before 上而不是图标本体：图标是 SVG，
  *      直接 filter 会把方块连同像素纹理一起糊掉。
  */
+/*
+ * @constraint 光斑要「垫在底下」而不是衬在图标正后方：图标 PNG 有大片
+ *      透明区，光斑贴在正后方会从透明区透出来、把图标「泡」在色里。
+ *      缩小、下沉到图标中下缘，像悬浮时底座透出的一圈光。
+ */
 .hero__brand::before {
   content: '';
   position: absolute;
-  inset: 6px;
+  left: 12px;
+  right: 12px;
+  top: 34px;
+  bottom: -6px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--accent) 0 50%, #7c5cd6 50% 100%);
-  filter: blur(26px);
+  filter: blur(20px);
 }
 
 :root[data-theme='dark'] .hero__brand::before {
   background: linear-gradient(135deg, #9aa8ff 0 50%, #b78aff 50% 100%);
-  filter: blur(30px);
+  filter: blur(24px);
 }
 
 .hero__eyebrow {
